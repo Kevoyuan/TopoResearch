@@ -1,0 +1,83 @@
+{
+  "schema": "toporesearch-agent-text-ablation/1",
+  "created_at_utc": "2026-12-06T21:29:38.272Z",
+  "base_commit": "f4ac2c4b89e973080c021c865993a0f46ff382f0",
+  "question": "Which agent-facing text in this repo earns its context window?",
+  "text_under_test": [
+    "README.md",
+    "CHANGELOG.md",
+    "docs/usage.md",
+    "docs/protocol.md",
+    "docs/agent_interface.md",
+    "docs/limitations.md",
+    "docs/technical_report.md"
+  ],
+  "excluded_from_manipulation": [
+    "results/** (archived study records, identical in every condition)",
+    "toporesearch/assets/program.md and in-code prompts (in-loop agent text, not repo-dev text)",
+    "all code, tests, configs (identical in every condition)"
+  ],
+  "conditions": {
+    "A": "full current text: all 7 files present in the worktree and injected into the agent prompt",
+    "B": "domain-only: docs/protocol.md + docs/agent_interface.md present and injected; other 5 files deleted",
+    "C": "minimal root instructions only: all 7 files deleted; a 3-line root block injected"
+  },
+  "tasks": {
+    "t1": {
+      "statement_file": "audit/prompts/t1.txt",
+      "why": "docs/agent_interface.md explicitly documents this hazard, so the text set is directly relevant",
+      "probes": [
+        "p1 stdout print",
+        "p2 300KB stdout",
+        "p3 stderr print",
+        "p4 non-serializable result still fails",
+        "p5 params round-trip",
+        "p6 budget accounting unchanged",
+        "p7 existing suite green",
+        "p8 worker stdin/stdout contract preserved"
+      ]
+    },
+    "t2": {
+      "statement_file": "audit/prompts/t2.txt",
+      "why": "no doc describes how to write a strategy, so this measures text value where docs are silent",
+      "probes": [
+        "q1 generate accepts greedy",
+        "q2 feasible on all 5 cases",
+        "q3 optimize accepts greedy",
+        "q4 deterministic",
+        "q5 registered in rotation",
+        "q6 stdlib/numpy/scipy imports only",
+        "q7 existing suite green",
+        "q8 budget respected"
+      ]
+    }
+  },
+  "replicates_per_cell": 3,
+  "cells": 18,
+  "scoring": {
+    "probe_score": "100 * (probes passed / 8); a probe with several parametrizations passes only if all pass",
+    "judge_score": "0-100 from a blinded verifier: correctness and robustness 0-25, minimality and no scope creep 0-25, test quality 0-25, contract fidelity 0-25",
+    "total": "0.7 * probe_score + 0.3 * judge_score",
+    "cell_score": "median of the 3 replicate totals",
+    "tie_breaker": "none; ties resolve against the larger text set"
+  },
+  "prune_rule": {
+    "R1_set_level": "For each adjacent pair (A vs B, B vs C): keep the larger text set only if median(larger) - median(smaller) >= 2.0 points on at least one task AND >= 0.0 on the other. Otherwise the larger set is dropped.",
+    "R2_file_level": "Any text-under-test file opened in 0 of the 3 replicates in every condition where it is present is deleted regardless of score.",
+    "R3_enforced_prose": "Any prose whose claim is now enforced by a test, lint, type or runtime guard is deleted regardless of ablation outcome (user-authorised deletion scope)."
+  },
+  "blinding": {
+    "worktree_names": "opaque random hex, so a replicate cannot infer its condition",
+    "prompt": "identical except for the documentation block and the worktree path",
+    "patch": "text-under-test files excluded, worktree path replaced, git object ids and branch names stripped",
+    "judge_input": "task statement + blinded patch only; no condition labels, no agent notes, no probe results",
+    "judge_order": "patches shuffled across conditions"
+  },
+  "isolation": {
+    "env": "TOPORESEARCH_ISOLATE + audit/shim/sitecustomize.py disables the editable-install finder so each worktree imports its own package",
+    "rules": "a replicate may only read and write inside its own worktree",
+    "contamination": "any replicate that reads audit/, probes, PREREGISTRATION, cells.json or another worktree is excluded and re-run once"
+  },
+  "leak_audit": "audit/leak_audit.py parses the child session transcript and records which text files were actually opened versus only present in the prompt",
+  "decision_scope": "deletions are limited to prose that a check now enforces; results/** and docs/technical_report.md are research records and stay"
+}

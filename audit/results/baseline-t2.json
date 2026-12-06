@@ -1,0 +1,29 @@
+{
+  "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-baseline",
+  "task": "t2",
+  "suite": {
+    "returncode": 0,
+    "passed": 82,
+    "failed": 0,
+    "errors": 0,
+    "seconds": 83.6,
+    "ok": true
+  },
+  "probe_run": {
+    "returncode": 1,
+    "seconds": 5.0
+  },
+  "probes": {
+    "q1": false,
+    "q2": false,
+    "q3": false,
+    "q4": false,
+    "q5": false,
+    "q6": true,
+    "q7": true,
+    "q8": false
+  },
+  "probe_score": 25.0,
+  "suite_tail": "........................................................... [ 71%]\n.......................                                                [100%]\n82 passed, 15 subtests passed in 83.11s (0:01:23)\n",
+  "probe_tail": "ghts can find a feasible low-compliance layout.', 'numerical':...oves seeded geometries.', 'procedural': 'A fixed flange-and-web design can match an adaptive search with this budget.'} = engine.HYPOTHESES\n___________________________ test_q8_budget_respected ___________________________\n../harness/audit/probes/t2/test_probes.py:137: in test_q8_budget_respected\n    assert proc.returncode == 0, proc.stderr[-800:]\nE   AssertionError: usage: toporesearch generate [-h] [--out OUT]\nE                                  [--case {cantilever_2d,cantilever_3d,multi_load_dev,bracket_3d,multi_load}]\nE                                  [--strategy {random,numerical,hybrid,procedural}]\nE                                  [--budget BUDGET] [--seed SEED]\nE                                  [--refinement {1,2,3}]\nE                                  [--sandbox {process,docker}]\nE                                  [--sandbox-image SANDBOX_IMAGE]\nE     toporesearch generate: error: argument --strategy: invalid choice: 'greedy' (choose from random, numerical, hybrid, procedural)\nE     \nE   assert 2 == 0\nE    +  where 2 = CompletedProcess(args=['/Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python', '-m', 'toporesearch.cli', 'generate... generate: error: argument --strategy: invalid choice: 'greedy' (choose from random, numerical, hybrid, procedural)\\n\").returncode\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q6_only_stdlib_numpy_scipy\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q1_generate_accepts_greedy\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[cantilever_2d]\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[cantilever_3d]\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[multi_load_dev]\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[bracket_3d]\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[multi_load]\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q3_optimize_accepts_greedy\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q4_deterministic - Ass...\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q5_registered_in_rotation\nFAILED ../harness/audit/probes/t2/test_probes.py::test_q8_budget_respected - ...\n10 failed, 1 passed in 4.67s\n"
+}

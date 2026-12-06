@@ -1,0 +1,43 @@
+{
+  "base_commit": "f4ac2c4b89e973080c021c865993a0f46ff382f0",
+  "text_under_test": [
+    "README.md",
+    "CHANGELOG.md",
+    "docs/usage.md",
+    "docs/protocol.md",
+    "docs/agent_interface.md",
+    "docs/limitations.md",
+    "docs/technical_report.md"
+  ],
+  "conditions": {
+    "A": {
+      "label": "full current text",
+      "branch": "ablation/A",
+      "files": [
+        "README.md",
+        "CHANGELOG.md",
+        "docs/usage.md",
+        "docs/protocol.md",
+        "docs/agent_interface.md",
+        "docs/limitations.md",
+        "docs/technical_report.md"
+      ],
+      "injected_block": null
+    },
+    "B": {
+      "label": "domain-only instructions",
+      "branch": "ablation/B",
+      "files": [
+        "docs/protocol.md",
+        "docs/agent_interface.md"
+      ],
+      "injected_block": null
+    },
+    "C": {
+      "label": "minimal root instructions only",
+      "branch": "ablation/C",
+      "files": [],
+      "injected_block": "TopoResearch: a CPU research framework for autonomous topology-optimization algorithm discovery (numpy + scipy).\nThe package lives in toporesearch/, its tests in tests/. Run the test suite with pytest. Read the code you need."
+    }
+  }
+}
