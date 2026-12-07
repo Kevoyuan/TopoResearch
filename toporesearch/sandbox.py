@@ -52,7 +52,8 @@ def check_docker_available(timeout: float = 5.0) -> tuple:
     return True, proc.stdout.strip() or "ok"
 
 
-def build_docker_command(work: Path, worker_path: Path, policy: SandboxPolicy) -> list:
+def build_docker_command(work: Path, worker_path: Path, policy: SandboxPolicy, *,
+                         set_env=None) -> list:
     """Construct a locked-down read-only/network-disabled docker run command."""
     work = Path(work).resolve()
     design_file = work / "design.py"
@@ -92,6 +93,8 @@ def build_docker_command(work: Path, worker_path: Path, policy: SandboxPolicy) -
             "-v",
             f"{strategies_file}:/opt/toporesearch/strategies.py:ro",
         ])
+    for name, value in (set_env or {}).items():
+        cmd.extend(["-e", f"{name}={value}"])
     cmd.extend([
         "-w",
         "/workspace",
@@ -109,16 +112,21 @@ def invoke_sandboxed(
     deadline: float,
     data: bytes,
     policy: SandboxPolicy,
+    *,
+    set_env=None,
 ) -> bytes:
     """Run worker.py under the requested SandboxPolicy, failing closed if unavailable."""
     if policy.mode == "process":
-        return invoke([sys.executable, "-I", str(worker_path)], work, deadline, data)
+        return invoke(
+            [sys.executable, "-I", str(worker_path)], work, deadline, data,
+            set_env=set_env,
+        )
     if policy.mode == "docker":
         ok, reason = check_docker_available()
         if not ok:
             raise RuntimeError(
                 f"Docker sandbox unavailable (fail-closed; no host fallback): {reason}"
             )
-        cmd = build_docker_command(work, worker_path, policy)
+        cmd = build_docker_command(work, worker_path, policy, set_env=set_env)
         return invoke(cmd, work, deadline, data, extra_env=())
     raise ValueError(f"unsupported sandbox mode: {policy.mode!r}")

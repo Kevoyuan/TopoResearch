@@ -16,5 +16,5 @@
 ## Execution and security
 
 - The default `--sandbox process` worker isolation (`python -I worker.py`) is a trusted-local boundary, not a hard security sandbox; it cannot block malicious code from accessing host resources readable by the OS user.
-- Optional container isolation (`--sandbox docker`, `Dockerfile.sandbox`, `toporesearch/sandbox.py`) enforces `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--user 65534:65534`, memory/CPU/PID caps, and mounts only `design.py` and `worker.py` read-only while failing closed if Docker is unavailable. Live container execution requires a running Docker daemon on the host (verified via fail-closed and command-hardening unit tests in environments without a running daemon).
+- Optional container isolation (`--sandbox docker`, `Dockerfile.sandbox`, `toporesearch/sandbox.py`) applies the hardening asserted in `tests/test_sandbox.py` and fails closed when Docker is unavailable. Live container execution needs a running daemon on the host: the tests verify the command and the fail-closed path, not a live daemon.
 - POSIX process groups and timers are used; Windows is not a validated target.

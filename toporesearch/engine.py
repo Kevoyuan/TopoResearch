@@ -17,6 +17,7 @@ import uuid
 
 import numpy as np
 from .fem import evaluate
+from .policy import check_design_source
 from .problems import CASES, DEV, SEEDS
 
 PACKAGE = Path(__file__).resolve().parent
@@ -73,7 +74,8 @@ def fingerprints() -> dict:
     }
 
 
-def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=False):
+def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=False,
+           set_env=None):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("wall-clock budget exhausted")
@@ -88,6 +90,8 @@ def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=F
         if name in os.environ:
             env[name] = os.environ[name]
     env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", PYTHONNOUSERSITE="1")
+    if set_env:
+        env.update(set_env)
     with subprocess.Popen(
         command,
         cwd=work,
@@ -143,12 +147,19 @@ def episode(
     fem_limit=None,
     refinement=1,
     sandbox=None,
+    strict=False,
 ):
-    """Run at most budget proposals, optionally stopping at a charged FEM-call cap."""
+    """Run at most budget proposals, optionally stopping at a charged FEM-call cap.
+
+    With strict=True the proposal source must satisfy toporesearch.policy: a violating
+    revision consumes its proposals and is never executed, so it cannot reach the solver.
+    """
     if budget < 1 or (fem_limit is not None and fem_limit < 1):
         raise ValueError("episode budgets must be positive")
     folder.mkdir()
     trace, best, charged = [], None, 0
+    violations = check_design_source(source) if strict else []
+    worker_env = {"TOPORESEARCH_STRICT": "1"} if strict else None
     problem_payload = {**asdict(problem), "bc_type": problem.bc_type}
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -175,6 +186,11 @@ def episode(
                 best=best,
                 problem=problem_payload,
             )
+            if violations:
+                row["error"] = "policy violation: " + "; ".join(violations)
+                row["seconds"] = time.monotonic() - step_start
+                save(folder / "trace.json", trace)
+                continue
             try:
                 t_worker = time.monotonic()
                 try:
@@ -185,12 +201,14 @@ def episode(
                             work,
                             deadline,
                             payload,
+                            set_env=worker_env,
                         )
                     else:
                         from .sandbox import invoke_sandboxed
 
                         packet = invoke_sandboxed(
-                            work, PACKAGE / "worker.py", deadline, payload, sandbox
+                            work, PACKAGE / "worker.py", deadline, payload, sandbox,
+                            set_env=worker_env,
                         )
                 finally:
                     row["worker_seconds"] = time.monotonic() - t_worker
@@ -378,6 +396,9 @@ def run(
                     kwargs = {"refinement": refinement} if refinement != 1 else {}
                     if sandbox is not None:
                         kwargs["sandbox"] = sandbox
+                    if agent and i > 0:
+                        # Externally edited revisions must satisfy the proposal policy.
+                        kwargs["strict"] = True
                     best, trace = episode(
                         CASES[name], seed, budget, source, folder, deadline,
                         **kwargs,

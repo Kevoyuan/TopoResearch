@@ -65,18 +65,7 @@ def _sandbox_policy_from_args(parser, args, *, allow_strategies_helper: bool, fr
     return policy
 
 
-def main(argv=None) -> int:
-    raw_args = list(sys.argv[1:] if argv is None else argv)
-    if raw_args and raw_args[0] in DISPATCH:
-        cmd = raw_args[0]
-        module_name, _ = DISPATCH[cmd]
-        prev_argv = sys.argv
-        sys.argv = [f"toporesearch {cmd}", *raw_args[1:]]
-        try:
-            res = importlib.import_module(module_name).main()
-            return 0 if res is None else int(res)
-        finally:
-            sys.argv = prev_argv
+def build_parser():
     parser = argparse.ArgumentParser(prog="toporesearch")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("prepare")
@@ -142,6 +131,22 @@ def main(argv=None) -> int:
     freeze.add_argument("--manifest", type=Path, help="Run a frozen config.json and its sibling sources directory")
     for name, (_, desc) in DISPATCH.items():
         commands.add_parser(name, help=desc, add_help=False)
+    return parser
+
+
+def main(argv=None) -> int:
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] in DISPATCH:
+        cmd = raw_args[0]
+        module_name, _ = DISPATCH[cmd]
+        prev_argv = sys.argv
+        sys.argv = [f"toporesearch {cmd}", *raw_args[1:]]
+        try:
+            res = importlib.import_module(module_name).main()
+            return 0 if res is None else int(res)
+        finally:
+            sys.argv = prev_argv
+    parser = build_parser()
     args = parser.parse_args(raw_args)
     exit_code = 0
     if args.command == "compare":

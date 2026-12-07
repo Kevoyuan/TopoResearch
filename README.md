@@ -10,16 +10,17 @@ Rather than claiming universal superiority over classical optimizers, this proje
 
 ## How it works
 
-The loop is intentionally split into four small pieces:
-
-- **`toporesearch/problems.py` & `fem.py` (read-only)** — 2D/3D linear-elastic voxel domains (cantilevers, L-brackets, holed domains, simply-supported bridges, dual-ear mounting brackets), geometry feasibility checks (pads, 4/6-face connectivity, volume cap), and a 0.5 mm P1 simplex FEM solver (`--refinement 2`). SHA-256 verified on every revision.
-- **`design.py` (mutable)** — the *only* file the agent edits. Implements `propose_design(request)` returning a binary mask from `domain`, `pads`, `target`, `load_axes`, `bc_type`, and `best["energy"]`.
-- **`toporesearch/assets/program.md` (brief)** — human-written objective, constraints, and protocol rules, paired with `history.json` and `evidence.json`.
-- **`toporesearch/engine.py` (ratchet)** — evaluates each edit in an isolated worker (`--sandbox process` by default, optional fail-closed `--sandbox docker`), keeps a revision only if 100% feasible and compliance drops (`Δ < -1e-9`), otherwise rolls back, and archives `accepted.py`, `results.tsv`, and SHA-256 manifests.
+An agent edits one file, `design.py`, which implements `propose_design(request)` and
+returns a binary mask. `toporesearch/engine.py` evaluates each edit in an isolated worker
+and keeps a revision only when it is feasible and lowers compliance; everything else is
+rolled back and journalled. `toporesearch/assets/program.md` is the brief handed to the
+agent. Read [docs/agent_interface.md](docs/agent_interface.md) for the editor contract.
 
 ## What we found
 
-Across 9 phases of controlled experiments (82 passing tests, independent `scikit-fem 12.0.2` cross-verification, classical baselines, 3,000-call ablation, and matched-budget outer-loop controls):
+Across 9 phases of controlled experiments (independent `scikit-fem 12.0.2`
+cross-verification, classical baselines, 3,000-call ablation, and matched-budget
+outer-loop controls):
 
 - **Numerical agreement is machine-precision**: internal P1 FEM matches independent `scikit-fem` P1 to within `4.45e-12` max relative compliance error (`1.26e-12` in Phase 8; `7.48e-13` on non-cantilever held-out tests).
 - **Evaluator accuracy beats search cleverness**: on 1.0 mm coarse grids, agents reliably overfit mesh artifacts and regressed on fine-mesh blind tests; switching to 0.5 mm (`--refinement 2`) fixed ranking inversion.
@@ -31,7 +32,7 @@ Across 9 phases of controlled experiments (82 passing tests, independent `scikit
 
 ## Quickstart
 
-Requires Python 3.9–3.12 (tested on 3.12):
+Requires Python 3.9+ (tested on 3.12):
 
 ```sh
 python3.12 -m venv .venv && source .venv/bin/activate
@@ -56,7 +57,7 @@ For external LLM agents (OpenAI-compatible API, Ollama/vLLM, Codex CLI, `exchang
 | 8 | Does it hold against strong non-LLM controls & Q1? | `scikit-fem` P1 verified (`1.26e-12`); led 4/5 cases on P1 & Q1 (`rectangle_yz` Q1 slightly favored `general_simp`) | [phase 8](results/phase8-controls/README.md) |
 | 9 | What drives gains & what does the LLM add? | Prior vs. BESO regime split (`4.45e-12`), `+23.0%` BC overfit, `+7.18%` peak vs. `15.6×` cost & mean variance | [ablation](results/phase9-ablation/README.md) · [outer-loop](results/phase9-outer-loop/README.md) |
 
-Deeper documentation: [Technical Report (ZH)](docs/technical_report.md) · [Evaluation Protocol](docs/protocol.md) · [Coding-Agent Contract](docs/agent_interface.md) · [CLI & Docker Usage](docs/usage.md) · [Limitations](docs/limitations.md). Historical evaluator checkouts: `v2.1.0` (Phases 8–9), `v2.0.0` (Phase 6), `archive/v1-multibackend` (Phases 1–3 & archived multi-backend prototypes).
+Deeper documentation: [Technical Report (ZH)](docs/technical_report.md) · [Coding-Agent Contract](docs/agent_interface.md) · [CLI & Docker Usage](docs/usage.md) · [Limitations](docs/limitations.md). Historical evaluator checkouts: `v2.1.0` (Phases 8–9), `v2.0.0` (Phase 6), `archive/v1-multibackend` (Phases 1–3 & archived multi-backend prototypes).
 
 ## Scope & license
 

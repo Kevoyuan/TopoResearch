@@ -156,6 +156,8 @@ def run_outer_loop(
                     ep_kwargs = dict(fem_limit=episode_budget, refinement=refinement)
                     if sandbox is not None:
                         ep_kwargs["sandbox"] = sandbox
+                    if editor_cmd is not None and i > 0:
+                        ep_kwargs["strict"] = True
                     best, trace = episode(
                         problem,
                         seed,

@@ -45,6 +45,8 @@ def test_docker_command_hardening_and_isolation(tmp_path):
         "--security-opt=no-new-privileges:true",
         "--user 65534:65534",
         "--pids-limit 64",
+        "--memory",
+        "--cpus",
         ":/workspace/design.py:ro",
         ":/opt/runner/worker.py:ro",
     ):

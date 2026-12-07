@@ -6,7 +6,6 @@ controller workspace and writes updated design.py and hypothesis.md.
 """
 
 import argparse
-import ast
 import json
 import os
 from pathlib import Path
@@ -87,13 +86,11 @@ def parse_response(content: str) -> tuple[str, str]:
 
 
 def _validate_design(code: str) -> None:
-    tree = ast.parse(code)
-    has_fn = any(
-        isinstance(node, ast.FunctionDef) and node.name == "propose_design"
-        for node in tree.body
-    )
-    if not has_fn:
-        raise ValueError("Generated design.py does not define propose_design(request).")
+    from .policy import check_design_source
+
+    violations = check_design_source(code)
+    if violations:
+        raise ValueError("design.py policy violation: " + "; ".join(violations))
 
 
 def call_chat_api(
