@@ -1,0 +1,29 @@
+{
+  "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-90990cf4",
+  "task": "t2",
+  "suite": {
+    "returncode": 0,
+    "passed": 91,
+    "failed": 0,
+    "errors": 0,
+    "seconds": 315.1,
+    "ok": true
+  },
+  "probe_run": {
+    "returncode": 0,
+    "seconds": 38.9
+  },
+  "probes": {
+    "q1": true,
+    "q2": true,
+    "q3": true,
+    "q4": true,
+    "q5": true,
+    "q6": true,
+    "q7": true,
+    "q8": true
+  },
+  "probe_score": 100.0,
+  "suite_tail": "...........................................................................................  [100%]\n91 passed, 52 subtests passed in 314.41s (0:05:14)\n",
+  "probe_tail": "...........                                                              [100%]\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q1_generate_accepts_greedy\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[cantilever_2d]\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[cantilever_3d]\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[multi_load_dev]\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[bracket_3d]\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q2_every_case_feasible[multi_load]\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q3_optimize_accepts_greedy\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q4_deterministic\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q5_registered_in_rotation\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q6_only_stdlib_numpy_scipy\nPASSED ../harness/audit/probes/t2/test_probes.py::test_q8_budget_respected\n11 passed in 37.87s\n"
+}

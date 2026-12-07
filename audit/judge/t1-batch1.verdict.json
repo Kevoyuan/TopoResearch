@@ -1,0 +1,43 @@
+{
+  "batch": "t1-batch1",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t1-batch1-d199fqqr",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "P040186",
+    "P86926f",
+    "Pb0f075"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "P040186",
+      "correctness": 22,
+      "minimality": 20,
+      "tests": 23,
+      "contract": 21,
+      "total": 86,
+      "note": "Worker fd isolation is complete, but the controller's last-JSON-object recovery is unrequested scope that could accept a decoy and charge a FEM call. Tests are broad and fail pre-change."
+    },
+    {
+      "id": "P86926f",
+      "correctness": 21,
+      "minimality": 22,
+      "tests": 22,
+      "contract": 22,
+      "total": 87,
+      "note": "Isolation covers print, fd1, children and atexit, but divert_stdout silently ignores dup2 failure, so noise can reach the channel when stderr is unusable; strict parse fails closed. Tests thorough."
+    },
+    {
+      "id": "Pb0f075",
+      "correctness": 24,
+      "minimality": 24,
+      "tests": 23,
+      "contract": 25,
+      "total": 96,
+      "note": "Worker-only fix: reserves stdout, diverts fd1 to stderr or /dev/null, fails closed, no controller change. Protocol, docker command and FEM accounting preserved; parametrized tests fail without the fix."
+    }
+  ]
+}

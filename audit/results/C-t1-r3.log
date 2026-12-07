@@ -1,0 +1,8 @@
+[minimax-code] embedded Runtime cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+[minimax-code] eval reporter cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+[minimax-code] shared OAuth watch cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+[minimax-code] Browser provider cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+[minimax-code] runtime logging cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+[minimax-code] runtime observability cleanup failed: Runtime shutdown deadline exceeded after 60000ms
+{"schemaVersion":1,"type":"exec.result","runId":"exec_turn_mxcfdj8a_02l99v","sessionId":"mvs_a14d099d1e9f4279af8ef507dc3865d2","turnId":"turn_mxcfdj8a_02l99v","status":"failed","requestedModel":{"providerId":"minimax","modelId":"MiniMax-M4","variant":"thinking","providerSource":"provider","providerKind":"minimax-managed"},"model":{"providerId":"minimax","modelId":"MiniMax-M4","variant":"thinking","providerSource":"provider","providerKind":"minimax-managed"},"usage":{"inputTokens":54582,"outputTokens":21487,"cacheReadTokens":1853024,"totalTokens":1929093},"usageSource":"completed_responses","usageIncomplete":false,"usageTotalIncludesCacheRead":true,"durationMs":563406,"error":{"category":"internal","code":"RUNTIME_SHUTDOWN_FAILED","message":"Runtime shutdown did not complete cleanly.","retryable":false}}
+mcode exec failed: MCode encountered an internal error: Runtime shutdown did not complete cleanly.. Retry; if it keeps happening, report it through an available support channel.

@@ -1,0 +1,43 @@
+{
+  "batch": "t1-batch3",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t1-batch3-vwxznj39",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "Pa4c9c6",
+    "Pfcec50",
+    "P0e91ef"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "Pa4c9c6",
+      "correctness": 22,
+      "minimality": 21,
+      "tests": 19,
+      "contract": 24,
+      "total": 86,
+      "note": "Solid fd-level isolation with devnull fallback; fallback decoder is line-based, so multi-line proposals aren't recovered. Tests cover noise channels and accounting but hinge on hand-built requests and error wording."
+    },
+    {
+      "id": "Pfcec50",
+      "correctness": 24,
+      "minimality": 20,
+      "tests": 21,
+      "contract": 24,
+      "total": 89,
+      "note": "Most careful worker isolation (flush, devnull fallback, channel cleanup) and the safest recovery rule. Broad tests; the mocked-pollution test may pass vacuously and a few assertions assume undocumented signatures."
+    },
+    {
+      "id": "P0e91ef",
+      "correctness": 20,
+      "minimality": 20,
+      "tests": 18,
+      "contract": 22,
+      "total": 80,
+      "note": "Isolation holds except when stderr is unusable: dup2 failure leaves fd 1 on the protocol channel, so raw writes still corrupt it. Decoder may accept decoys; test assertions are brittle."
+    }
+  ]
+}

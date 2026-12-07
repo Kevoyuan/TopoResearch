@@ -1,0 +1,141 @@
+{
+  "P84d903": {
+    "anon": "P84d903",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-90990cf4",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 14805,
+    "doc_mentions_scrubbed": 0
+  },
+  "P6dbfde": {
+    "anon": "P6dbfde",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-49bf6b96",
+    "kept": [
+      "toporesearch/comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [
+      "docs/usage.md"
+    ],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 20566,
+    "doc_mentions_scrubbed": 1
+  },
+  "P664bfc": {
+    "anon": "P664bfc",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-2c59f7e0",
+    "kept": [
+      "toporesearch/comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [
+      "docs/usage.md"
+    ],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 20937,
+    "doc_mentions_scrubbed": 0
+  },
+  "Pbaf4f8": {
+    "anon": "Pbaf4f8",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-aee10cf3",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 15942,
+    "doc_mentions_scrubbed": 0
+  },
+  "Pcb3355": {
+    "anon": "Pcb3355",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-592df434",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 16740,
+    "doc_mentions_scrubbed": 0
+  },
+  "P33ac6e": {
+    "anon": "P33ac6e",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 15370,
+    "doc_mentions_scrubbed": 0
+  },
+  "Pa5af3e": {
+    "anon": "Pa5af3e",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-759f7506",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 14591,
+    "doc_mentions_scrubbed": 0
+  },
+  "Pb0571e": {
+    "anon": "Pb0571e",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-9807f853",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy_strategy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 17951,
+    "doc_mentions_scrubbed": 0
+  },
+  "P552e33": {
+    "anon": "P552e33",
+    "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc",
+    "kept": [
+      "tests/test_comparison.py",
+      "toporesearch/engine.py",
+      "toporesearch/strategies.py",
+      "tests/test_greedy.py"
+    ],
+    "dropped_text": [],
+    "dropped_junk": [],
+    "touched_results": [],
+    "patch_bytes": 14423,
+    "doc_mentions_scrubbed": 0
+  }
+}

@@ -1,0 +1,514 @@
+diff --git a/tests/test_greedy_strategy.py b/tests/test_greedy_strategy.py
+new file mode 100644
+index 0000000..dcda9f6
+--- /dev/null
++++ b/tests/test_greedy_strategy.py
+@@ -0,0 +1,263 @@
++"""Regression tests for the deterministic `greedy` baseline strategy."""
++
++import ast
++from dataclasses import asdict
++import io
++import contextlib
++import sys
++import tempfile
++import time
++from pathlib import Path
++from unittest.mock import patch
++
++import numpy as np
++import pytest
++from scipy.ndimage import label
++
++import toporesearch
++from toporesearch.cli import main
++from toporesearch.engine import COMPARISON_BASELINES, HYPOTHESES, choose, episode, strategy_source
++from toporesearch.fem import evaluate
++from toporesearch.problems import CASES, validate
++from toporesearch.strategies import (
++    GREEDY_PARAMS,
++    greedy_candidate,
++    greedy_feasible,
++    greedy_mask,
++    greedy_priority,
++    greedy_swap,
++    next_candidate,
++)
++
++STRATEGY_FILE = Path(toporesearch.__file__).resolve().parent / "strategies.py"
++
++
++def request_for(problem, *, step=0, seed=11, best=None):
++    domain = problem.domain()
++    return dict(
++        step=step,
++        seed=seed,
++        domain=domain.tolist(),
++        pads=problem.pads().tolist(),
++        target=int(domain.sum() * problem.fraction),
++        best=best,
++        problem={**asdict(problem), "bc_type": problem.bc_type},
++    )
++
++
++def trajectory(problem, seed, budget):
++    """In-process replay of `engine.episode` for the greedy strategy."""
++    best, masks, compliances = None, [], []
++    for step in range(budget):
++        proposal = next_candidate(request_for(problem, step=step, seed=seed, best=best), "greedy")
++        mask = validate(problem, proposal["mask"])
++        metrics, fields = evaluate(problem, mask)
++        assert metrics["feasible"], metrics
++        masks.append(mask)
++        compliances.append(metrics["compliance"])
++        if best is None or metrics["compliance"] < best["score"] - 1e-12:
++            best = dict(
++                score=metrics["compliance"],
++                mask=mask.tolist(),
++                energy=fields["cell_energy"].tolist(),
++                params=proposal["params"],
++            )
++    return masks, compliances, best
++
++
++def test_greedy_is_registered_and_rotates():
++    assert "greedy" in HYPOTHESES
++    assert HYPOTHESES["greedy"].strip()
++    assert "greedy" not in COMPARISON_BASELINES
++    assert choose([]) == "random"
++    kept = [{"strategy": "random", "decision": "keep"}]
++    assert choose(kept) == "numerical"
++    kept.append({"strategy": "numerical", "decision": "keep"})
++    assert choose(kept) == "hybrid"
++    kept.append({"strategy": "hybrid", "decision": "keep"})
++    assert choose(kept) == "greedy"
++    kept.append({"strategy": "greedy", "decision": "keep"})
++    assert choose(kept) == "procedural"
++    discarded = [{"strategy": "random", "decision": "discard"}]
++    assert choose(discarded) == "hybrid"
++    discarded.append({"strategy": "hybrid", "decision": "discard"})
++    assert choose(discarded) == "greedy"
++    exhausted = [
++        {"strategy": name, "decision": "keep"}
++        for name in ("random", "numerical", "hybrid", "greedy", "procedural")
++    ]
++    assert choose(exhausted) == "random"
++
++
++def test_greedy_source_uses_the_shared_entry_point():
++    source = strategy_source("greedy")
++    assert 'next_candidate(request, "greedy")' in source
++    namespace = {}
++    exec(source, namespace)
++    problem = CASES["cantilever_3d"]
++    request = request_for(problem)
++    assert namespace["propose_design"](request) == greedy_candidate(request)
++
++
++def test_greedy_uses_only_standard_library_numpy_and_scipy():
++    tree = ast.parse(STRATEGY_FILE.read_text())
++    imported = set()
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Import):
++            imported.update(alias.name.split(".")[0] for alias in node.names)
++        elif isinstance(node, ast.ImportFrom) and node.level == 0:
++            imported.add((node.module or "").split(".")[0])
++    assert imported <= {"collections", "heapq", "math", "itertools", "numpy", "scipy"}, imported
++
++
++@pytest.mark.parametrize("name", sorted(CASES))
++def test_greedy_first_proposal_is_feasible(name):
++    problem = CASES[name]
++    proposal = next_candidate(request_for(problem), "greedy")
++    assert proposal["params"] == list(GREEDY_PARAMS)
++    mask = validate(problem, proposal["mask"])
++    assert mask.sum() == int(problem.domain().sum() * problem.fraction)
++    assert label(mask)[1] == 1
++    metrics, _ = evaluate(problem, mask)
++    assert metrics["feasible"]
++    assert np.isfinite(metrics["compliance"]) and metrics["compliance"] > 0
++
++
++@pytest.mark.parametrize("name", sorted(CASES))
++@pytest.mark.parametrize("budget", [1, 4, 8])
++def test_greedy_stays_feasible_within_the_budget(name, budget):
++    problem = CASES[name]
++    masks, compliances, best = trajectory(problem, 11, budget)
++    assert len(masks) == len(compliances) == budget
++    for mask in masks:
++        assert mask.sum() <= int(problem.domain().sum() * problem.fraction)
++        assert mask[problem.pads()].all()
++        assert label(mask)[1] == 1
++    assert best is not None
++    assert best["score"] == min(compliances)
++
++
++@pytest.mark.parametrize("name", sorted(CASES))
++def test_greedy_is_deterministic_and_budget_prefix_stable(name):
++    problem = CASES[name]
++    first_masks, first_scores, _ = trajectory(problem, 11, 6)
++    again_masks, again_scores, _ = trajectory(problem, 11, 6)
++    other_seed_masks, other_seed_scores, _ = trajectory(problem, 29, 6)
++    short_masks, short_scores, _ = trajectory(problem, 11, 3)
++    for a, b in zip(first_masks, again_masks):
++        np.testing.assert_array_equal(a, b)
++    for a, b in zip(first_masks, other_seed_masks):
++        np.testing.assert_array_equal(a, b)
++    assert first_scores == again_scores == other_seed_scores
++    for a, b in zip(first_masks[:3], short_masks):
++        np.testing.assert_array_equal(a, b)
++    assert first_scores[:3] == short_scores
++
++
++def test_greedy_construction_connects_pads_and_respects_the_cap():
++    for problem in CASES.values():
++        domain, pads = problem.domain(), problem.pads()
++        target = int(domain.sum() * problem.fraction)
++        mask = greedy_mask(domain, pads, target, greedy_priority(domain))
++        assert mask.shape == domain.shape
++        assert not (mask & ~domain).any()
++        assert mask[pads].all()
++        assert mask.sum() == target
++        assert greedy_feasible(mask, pads, target)
++
++
++def test_greedy_construction_rejects_unreachable_pads():
++    domain = np.ones((4, 2), dtype=bool)
++    domain[2, :] = False
++    pads = np.zeros_like(domain)
++    pads[0, 0] = True
++    pads[3, 1] = True
++    with pytest.raises(ValueError, match="connect all pads"):
++        greedy_mask(domain, pads, 6, greedy_priority(domain))
++
++
++def test_greedy_swap_never_returns_an_infeasible_mask():
++    problem = CASES["bracket_3d"]
++    masks, _, best = trajectory(problem, 11, 1)
++    base = masks[0]
++    energy = np.asarray(best["energy"], dtype=float)
++    domain, pads = problem.domain(), problem.pads()
++    target = int(domain.sum() * problem.fraction)
++    for count in (1, 2, 3, 5, 9, 40, 500):
++        mask = greedy_swap(base, energy, domain, pads, target, count)
++        assert mask.shape == base.shape
++        assert not (mask & ~domain).any()
++        assert greedy_feasible(mask, pads, target)
++        assert mask.sum() == base.sum()
++
++
++def test_greedy_swap_moves_material_towards_loaded_cells():
++    problem = CASES["cantilever_3d"]
++    masks, _, best = trajectory(problem, 11, 1)
++    base = masks[0]
++    energy = np.asarray(best["energy"], dtype=float)
++    domain, pads = problem.domain(), problem.pads()
++    target = int(domain.sum() * problem.fraction)
++    mask = greedy_swap(base, energy, domain, pads, target, 4)
++    removed = np.flatnonzero(base & ~mask)
++    added = np.flatnonzero(mask & ~base)
++    assert len(removed) == len(added) == 4
++    removable = np.flatnonzero(base & ~pads)
++    lowest = removable[np.argsort(energy.ravel()[removable], kind="stable")][:4]
++    np.testing.assert_array_equal(np.sort(removed), np.sort(lowest))
++
++
++def test_greedy_falls_back_to_construction_without_feasible_feedback():
++    problem = CASES["cantilever_3d"]
++    expected = next_candidate(request_for(problem), "greedy")
++    broken = dict(score=1.0, mask=np.zeros(problem.shape, dtype=int).tolist(),
++                  energy=np.zeros(problem.shape).tolist(), params=[])
++    for step in (0, 3):
++        request = request_for(problem, step=step, best=broken)
++        assert greedy_candidate(request) == expected
++
++
++@pytest.mark.parametrize("command", ["generate", "optimize"])
++def test_cli_accepts_the_greedy_strategy(command):
++    recorded = {}
++
++    def fake_episode(problem, seed, budget, source, folder, deadline, **kwargs):
++        recorded.update(problem=problem, seed=seed, budget=budget, source=source)
++        folder.mkdir(parents=True, exist_ok=True)
++        return dict(status="complete", compliance=1.0, fem_calls=1, error=None)
++
++    with tempfile.TemporaryDirectory() as tmp, patch(
++        "toporesearch.cli.evaluate_episode", side_effect=fake_episode
++    ):
++        buf = io.StringIO()
++        with contextlib.redirect_stdout(buf):
++            code = main([command, "--strategy", "greedy", "--case", "bracket_3d",
++                         "--budget", "3", "--seed", "11", "--out", str(Path(tmp) / command)])
++        assert code == 0
++        assert recorded["source"] == strategy_source("greedy")
++        assert recorded["budget"] == 3
++        assert recorded["problem"] is CASES["bracket_3d"]
++
++
++def test_cli_rejects_unknown_strategy():
++    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
++        with pytest.raises(SystemExit) as ctx:
++            main(["generate", "--strategy", "not-a-strategy", "--out", str(Path(tmp) / "out")])
++    assert ctx.value.code == 2
++
++
++@pytest.mark.parametrize("name", ["cantilever_3d", "bracket_3d"])
++def test_greedy_episode_through_the_worker(name, tmp_path):
++    problem = CASES[name]
++    best, trace = episode(
++        problem, 11, 4, strategy_source("greedy"), tmp_path / name, time.monotonic() + 600,
++    )
++    assert len(trace) == 4
++    for row in trace:
++        assert row["feasible"], row
++        assert row["fem_calls"] == 1
++        assert "error" not in row
++    assert best is not None
++    assert best["score"] == min(row["compliance"] for row in trace)
++    assert best["score"] <= trace[0]["compliance"]
++    validate(problem, best["mask"])
+diff --git a/toporesearch/comparison.py b/toporesearch/comparison.py
+index 33b0804..a979c6e 100644
+--- a/toporesearch/comparison.py
++++ b/toporesearch/comparison.py
+@@ -13,7 +13,7 @@ import time
+ import numpy as np
+ import scipy
+ 
+-from .engine import HYPOTHESES, episode, fingerprints, normalize, save, strategy_source, time_limit
++from .engine import COMPARISON_BASELINES, episode, fingerprints, normalize, save, strategy_source, time_limit
+ from .fem import evaluate
+ from .problems import CASES, DEV, SEEDS
+ 
+@@ -215,7 +215,7 @@ def compare(out, *, suite="heldout", mode="both", budget=5, proposal_cap=25,
+     """Run a comparison or freeze its inputs without running any simulations."""
+     if research_run is not None and strategy_file is not None:
+         raise ValueError("choose either a research run or an explicit strategy file")
+-    sources = {method: strategy_source(method) for method in HYPOTHESES}
++    sources = {method: strategy_source(method) for method in COMPARISON_BASELINES}
+     if research_run is not None:
+         sources["accepted"] = frozen_source(research_run)
+     if strategy_file is not None:
+@@ -249,13 +249,13 @@ def replay_comparison(out, manifest, *, sandbox=None):
+                 f"cannot override frozen sandbox mode {frozen_policy.mode!r} with {sandbox.mode!r}"
+             )
+     names = config["strategy_sha256"]
+-    allowed = set(HYPOTHESES)
++    allowed = set(COMPARISON_BASELINES)
+     if not isinstance(names, dict) or set(names) not in (allowed, allowed | {"accepted"}):
+         raise ValueError("invalid strategy names in comparison manifest")
+     source_dir = manifest.parent / "sources"
+     sources = {
+         name: (source_dir / f"{name}.py").read_bytes().decode("utf-8")
+-        for name in (*HYPOTHESES, "accepted") if name in names
++        for name in (*COMPARISON_BASELINES, "accepted") if name in names
+     }
+     modes = config["modes"]
+     if modes not in (["proposals"], ["fem"], ["proposals", "fem"]):
+diff --git a/toporesearch/engine.py b/toporesearch/engine.py
+index 2cebf88..c18121f 100644
+--- a/toporesearch/engine.py
++++ b/toporesearch/engine.py
+@@ -28,7 +28,12 @@ HYPOTHESES = {
+     "numerical": "Polling coordinate directions around the best feasible parameters reduces compliance.",
+     "hybrid": "Moving low-energy voxels toward highly loaded neighborhoods improves seeded geometries.",
+     "procedural": "A fixed flange-and-web design can match an adaptive search with this budget.",
++    "greedy": "Growing a connected solid from the pads and swapping material by strain energy lowers compliance.",
+ }
++# Frozen comparisons keep the four documented baselines so archived manifests
++# and suite sizes stay comparable; `greedy` is available to generate, optimize
++# and the heuristic research rotation.
++COMPARISON_BASELINES = ("random", "numerical", "hybrid", "procedural")
+ 
+ 
+ def save(path: Path, obj) -> None:
+@@ -242,9 +247,9 @@ def choose(history: list) -> str:
+     if not history:
+         return "random"
+     order = (
+-        ("numerical", "hybrid", "procedural")
++        ("numerical", "hybrid", "greedy", "procedural")
+         if history[-1]["decision"] == "keep"
+-        else ("hybrid", "procedural", "numerical")
++        else ("hybrid", "greedy", "procedural", "numerical")
+     )
+     return next((s for s in order if s not in tried), "random")
+ 
+diff --git a/toporesearch/strategies.py b/toporesearch/strategies.py
+index fc4e86b..9080f8e 100644
+--- a/toporesearch/strategies.py
++++ b/toporesearch/strategies.py
+@@ -1,7 +1,10 @@
+ """Proposal operators. Only the controller runs physics and assigns scores."""
+ 
++from collections import deque
++import heapq
++
+ import numpy as np
+-from scipy.ndimage import convolve
++from scipy.ndimage import convolve, label
+ 
+ 
+ def sphere_sdf(points, center, radius):
+@@ -28,7 +31,161 @@ def generate(req, params):
+     return mask
+ 
+ 
++GREEDY_PARAMS = (0.75, 0.10, 0.65)
++GREEDY_SWAP_FRACTION = 0.04
++GREEDY_SWAP_DECAY = 0.75
++
++
++def greedy_priority(domain):
++    """Deterministic geometric ranking, shared with the fixed procedural layout."""
++    domain = np.asarray(domain, dtype=bool)
++    axes = np.indices(domain.shape, dtype=float)
++    coords = [(c + 0.5) / n * 2 - 1 for c, n in zip(axes, domain.shape)]
++    x, y = coords[0], coords[1]
++    z = coords[2] if len(coords) > 2 else np.sin((x + 1) * np.pi * 2)
++    flange, taper, web = GREEDY_PARAMS
++    return np.maximum(flange * abs(y), web * (1 - abs(z))) - taper * x
++
++
++def greedy_graph(domain):
++    """Flat-index face neighbors of every cell inside the boolean domain."""
++    indices = np.arange(domain.size).reshape(domain.shape)
++    graph = {int(i): [] for i in np.flatnonzero(domain)}
++    for axis in range(domain.ndim):
++        left = [slice(None)] * domain.ndim
++        right = left.copy()
++        left[axis] = slice(None, -1)
++        right[axis] = slice(1, None)
++        left, right = tuple(left), tuple(right)
++        faces = domain[left] & domain[right]
++        for a, b in zip(indices[left][faces].tolist(), indices[right][faces].tolist()):
++            graph[a].append(b)
++            graph[b].append(a)
++    return graph
++
++
++def greedy_feasible(mask, pads, target):
++    """Padded, single face-connected component within the volume cap."""
++    return bool(
++        mask.sum() <= target and mask[pads].all() and label(mask)[1] == 1
++    )
++
++
++def greedy_mask(domain, pads, target, priority):
++    """Grow a connected solid from the pads, always taking the best frontier cell.
++
++    Pad cells are first joined by breadth-first face paths, so the solid is one
++    component before any optional material is added. Growth then pops the
++    highest-priority frontier cell until the target count is reached. Ties are
++    broken by flat index, which keeps the result deterministic.
++    """
++    graph = greedy_graph(domain)
++    flat = np.asarray(priority, dtype=float).ravel()
++    pad_cells = sorted(int(i) for i in np.flatnonzero(pads & domain))
++    if not pad_cells:
++        pad_cells = [int(np.flatnonzero(domain)[0])]
++    solid = {pad_cells[0]}
++    remaining = set(pad_cells[1:])
++    while remaining:
++        parents = dict.fromkeys(solid)
++        queue = deque(sorted(solid))
++        cell = None
++        while queue:
++            cell = queue.popleft()
++            if cell in remaining:
++                break
++            for neighbor in sorted(graph[cell], key=lambda i: (-flat[i], i)):
++                if neighbor not in parents:
++                    parents[neighbor] = cell
++                    queue.append(neighbor)
++        else:
++            raise ValueError("domain does not connect all pads")
++        while cell not in solid:
++            solid.add(cell)
++            remaining.discard(cell)
++            cell = parents[cell]
++    if len(solid) > target:
++        raise ValueError("shortest pad paths exceed the target cell count")
++    heap = [(-flat[i], i) for i in {n for cell in solid for n in graph[cell]} - solid]
++    heapq.heapify(heap)
++    while len(solid) < target and heap:
++        _, cell = heapq.heappop(heap)
++        if cell in solid:
++            continue
++        solid.add(cell)
++        for neighbor in graph[cell]:
++            if neighbor not in solid:
++                heapq.heappush(heap, (-flat[neighbor], neighbor))
++    mask = np.zeros(domain.size, dtype=bool)
++    mask[list(solid)] = True
++    return mask.reshape(domain.shape)
++
++
++def greedy_swap(base, energy, domain, pads, target, count):
++    """Move `count` cells from the least loaded solid cells to the hottest frontier.
++
++    Removals are the lowest-energy pad-free cells of the incumbent, additions are
++    empty cells bordering the reduced solid with the highest neighbouring strain
++    energy. Candidate counts shrink until the result stays feasible, and the
++    incumbent is returned unchanged when no count qualifies.
++    """
++    kernel = np.ones((3,) * base.ndim)
++    removable = np.flatnonzero(base & ~pads)
++    remove = removable[np.argsort(energy.ravel()[removable], kind="stable")]
++    count = min(int(count), len(remove))
++    if count < 1:
++        return base
++    reduced = base.copy()
++    reduced.ravel()[remove[:count]] = False
++    filled = convolve(reduced.astype(float), kernel, mode="constant")
++    nearby = convolve(np.where(reduced, energy, 0.0), kernel, mode="constant") / np.maximum(
++        1.0, filled
++    )
++    candidates = np.flatnonzero(~base & domain & (filled > 0))
++    add = candidates[np.argsort(-nearby.ravel()[candidates], kind="stable")]
++    for i in range(min(count, len(add)), 0, -1):
++        mask = base.copy()
++        mask.ravel()[remove[:i]] = False
++        mask.ravel()[add[:i]] = True
++        if greedy_feasible(mask, pads, target):
++            return mask
++    return base
++
++
++def greedy_candidate(req):
++    """Deterministic greedy baseline: grow from the pads, then swap by energy."""
++    domain = np.asarray(req["domain"], dtype=bool)
++    pads = np.asarray(req["pads"], dtype=bool)
++    target = int(req["target"])
++    best = req.get("best")
++    if best:
++        base = np.asarray(best["mask"], dtype=bool)
++        energy = np.asarray(best["energy"], dtype=float)
++        if (
++            base.shape == domain.shape
++            and energy.shape == domain.shape
++            and not (base & ~domain).any()
++            and greedy_feasible(base, pads, target)
++        ):
++            swaps = max(
++                1,
++                int(
++                    round(
++                        base.sum()
++                        * GREEDY_SWAP_FRACTION
++                        * GREEDY_SWAP_DECAY ** max(0, int(req["step"]) - 1)
++                    )
++                ),
++            )
++            mask = greedy_swap(base, energy, domain, pads, target, swaps)
++            return {"mask": mask.astype(int).tolist(), "params": [float(swaps)]}
++    mask = greedy_mask(domain, pads, target, greedy_priority(domain))
++    return {"mask": mask.astype(int).tolist(), "params": list(GREEDY_PARAMS)}
++
++
+ def next_candidate(req, method):
++    if method == "greedy":
++        return greedy_candidate(req)
+     k, seed = req["step"], req["seed"]
+     rng = np.random.default_rng([seed, k])
+     params = np.array([0.75, 0.10, 0.65])

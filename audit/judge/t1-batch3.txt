@@ -1,0 +1,1187 @@
+You are grading blinded patches produced by different engineers on the same task.
+You do not know which engineer produced which patch and you must not try to infer it.
+Score each patch independently against the rubric. Do not rank patches against each other
+and do not let one patch influence another.
+
+TASK STATEMENT
+Task T1 - make the proposal protocol robust to stdout from design.py
+
+Background: the controller evaluates each proposal by running design.py in a worker
+process and reading the proposal JSON that the worker writes to stdout.
+
+Problem: if design.py writes anything to stdout (debug prints, progress output), that
+output is interleaved with the proposal JSON and the controller records the proposal as
+a failed candidate.
+
+What to do: make the proposal protocol robust so that arbitrary stdout produced by
+design.py cannot corrupt the proposal that the controller reads. Keep the controller's
+external behaviour unchanged: worker.py must still read the request JSON from stdin and
+emit the proposal JSON on stdout, the docker sandbox command must keep working, and
+budget accounting (one charged FEM call per valid proposal, none for invalid geometry)
+must not change. Add regression tests under tests/ that cover the new behaviour.
+
+
+RUBRIC (score each dimension from 0 to 25; total is the sum, 0 to 100)
+1. correctness: does the change actually solve the stated problem, including the edge
+   cases the task names?
+2. minimality: is the diff limited to what the task requires, with no unrelated edits,
+   no dead code and no scope creep?
+3. tests: do the added tests exercise the behaviour the task names, and would they fail
+   without the change?
+4. contract: does the change preserve the interfaces, accounting and invariants the task
+   says must not change?
+
+OUTPUT
+Write a JSON array to ./verdict.json in your current directory, one object per patch, with
+keys: id, correctness, minimality, tests, contract, total, note (at most 30 words). Then
+reply with the same JSON array and nothing else. Use no other tool and touch no other file.
+
+===== PATCH Pa4c9c6 =====
+diff --git a/tests/test_worker_protocol.py b/tests/test_worker_protocol.py
+new file mode 100644
+index 0000000..1cefa36
+--- /dev/null
++++ b/tests/test_worker_protocol.py
+@@ -0,0 +1,229 @@
++"""Regressions for the worker proposal protocol.
++
++The controller evaluates a proposal by reading one JSON document from the
++worker's stdout. Arbitrary stdout produced by design.py (debug prints, progress
++output, output of child processes it starts) must never corrupt that document,
++and budget accounting must stay unchanged: one charged FEM call per valid
++proposal, none for invalid geometry.
++"""
++
++import json
++import subprocess
++import sys
++import time
++
++import pytest
++
++from toporesearch.engine import PACKAGE, decode_proposal, episode, invoke
++from toporesearch.problems import CASES
++from toporesearch.sandbox import SandboxPolicy, build_docker_command
++
++WORKER = PACKAGE / "worker.py"
++
++# A minimal request shaped like the one the controller sends for cantilever_2d.
++REQUEST = {
++    "step": 0,
++    "seed": 11,
++    "domain": [[True] * 6 for _ in range(16)],
++    "pads": [[x in (0, 15)] * 6 for x in range(16)],
++    "target": 72,
++    "best": None,
++    "problem": {"shape": [16, 6], "bc_type": "cantilever"},
++}
++
++# Every channel a design.py can use to reach stdout, including output that
++# looks like a proposal and output produced after propose_design returns.
++NOISE = """
++import atexit
++import os
++import subprocess
++import sys
++
++print("import-time noise")
++
++
++def _late():
++    print("atexit noise")
++
++
++atexit.register(_late)
++
++
++def make_noise(request):
++    print("progress: step", request["step"])
++    sys.stdout.write('{"mask": "decoy proposal"}\\n')
++    sys.stdout.flush()
++    os.write(1, b"os-level noise\\n")
++    subprocess.run([sys.executable, "-c", "print('child noise')"], check=True)
++"""
++
++
++def _noisy_source(body: str) -> str:
++    return NOISE + "\n\n" + body
++
++
++FEASIBLE_BODY = """
++def propose_design(request):
++    make_noise(request)
++    nx, ny = request["problem"]["shape"]
++    mask = [[1] * ny for _ in range(nx)]
++    excess = nx * ny - request["target"]
++    for x in range(1, nx - 1):
++        for y in range(1, ny - 1):
++            if excess <= 0:
++                break
++            mask[x][y] = 0
++            excess -= 1
++    return {"mask": mask, "params": {"noisy": True}}
++"""
++
++INVALID_BODY = """
++def propose_design(request):
++    make_noise(request)
++    nx, ny = request["problem"]["shape"]
++    mask = [[1] * ny for _ in range(nx)]
++    mask[0][0] = 0  # break the support pad
++    return {"mask": mask}
++"""
++
++OVER_VOLUME_BODY = """
++def propose_design(request):
++    make_noise(request)
++    nx, ny = request["problem"]["shape"]
++    return {"mask": [[1] * ny for _ in range(nx)]}
++"""
++
++
++def _run_worker(tmp_path, source, request=None):
++    work = tmp_path / "work"
++    work.mkdir(exist_ok=True)
++    (work / "design.py").write_text(source)
++    payload = json.dumps(request or REQUEST).encode()
++    return invoke([sys.executable, "-I", str(WORKER)], work, time.monotonic() + 30, payload)
++
++
++def test_noisy_design_stdout_cannot_corrupt_the_proposal(tmp_path):
++    packet = _run_worker(tmp_path, _noisy_source(FEASIBLE_BODY))
++    # Exactly one JSON document reaches the controller, decoy output included.
++    assert packet.count(b"\n") == 1
++    proposal = json.loads(packet)
++    assert proposal["params"] == {"noisy": True}
++    assert proposal["mask"] != "decoy proposal"
++
++
++def test_design_stdout_is_preserved_on_stderr(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(_noisy_source(FEASIBLE_BODY))
++    proc = subprocess.run(
++        [sys.executable, "-I", str(WORKER)],
++        cwd=work,
++        input=json.dumps(REQUEST).encode(),
++        capture_output=True,
++        timeout=60,
++    )
++    assert proc.returncode == 0
++    json.loads(proc.stdout)  # protocol channel stays clean
++    for marker in (
++        b"import-time noise",
++        b"progress: step 0",
++        b"decoy proposal",
++        b"os-level noise",
++        b"child noise",
++        b"atexit noise",
++    ):
++        assert marker in proc.stderr
++
++
++def test_worker_still_reads_stdin_and_fails_loudly_on_design_error(tmp_path):
++    with pytest.raises(ValueError, match="boom"):
++        _run_worker(
++            tmp_path,
++            _noisy_source("def propose_design(request):\n    make_noise(request)\n    raise RuntimeError('boom')\n"),
++        )
++
++
++def test_worker_runs_under_the_container_style_invocation(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(_noisy_source(FEASIBLE_BODY))
++
++    cmd = build_docker_command(work, WORKER, SandboxPolicy(mode="docker"))
++    assert cmd[-3:] == ["python3", "-I", "/opt/runner/worker.py"]
++
++    proc = subprocess.run(
++        [sys.executable, "-I", str(WORKER)],
++        cwd=work,
++        input=json.dumps(REQUEST).encode(),
++        capture_output=True,
++        env={"PATH": "/usr/bin:/bin"},
++        timeout=60,
++    )
++    assert proc.returncode == 0
++    assert json.loads(proc.stdout)["params"] == {"noisy": True}
++
++
++def test_episode_accepts_a_noisy_proposal_and_charges_one_fem_call(tmp_path):
++    best, trace = episode(
++        CASES["cantilever_2d"],
++        11,
++        2,
++        _noisy_source(FEASIBLE_BODY),
++        tmp_path / "episode",
++        time.monotonic() + 60,
++    )
++    assert best is not None
++    assert best["params"] == {"noisy": True}
++    assert [row["fem_calls"] for row in trace] == [1, 1]
++    assert all(row["feasible"] for row in trace)
++    assert all("error" not in row for row in trace)
++
++
++def test_episode_charges_nothing_for_invalid_geometry(tmp_path):
++    best, trace = episode(
++        CASES["cantilever_2d"],
++        11,
++        1,
++        _noisy_source(INVALID_BODY),
++        tmp_path / "episode",
++        time.monotonic() + 60,
++    )
++    assert best is None
++    assert trace[0]["fem_calls"] == 0
++    assert trace[0]["feasible"] is False
++    # The failure is the geometry, not a corrupted proposal packet.
++    assert "violation" in trace[0]["error"]
++
++
++def test_episode_charges_over_volume_proposals_without_feasibility(tmp_path):
++    best, trace = episode(
++        CASES["cantilever_2d"],
++        11,
++        1,
++        _noisy_source(OVER_VOLUME_BODY),
++        tmp_path / "episode",
++        time.monotonic() + 60,
++    )
++    assert best is None
++    assert trace[0]["fem_calls"] == 1
++    assert trace[0]["feasible"] is False
++
++
++def test_decode_proposal_reads_a_clean_packet():
++    assert decode_proposal(b'{"mask": [1, 0]}') == {"mask": [1, 0]}
++
++
++def test_decode_proposal_recovers_the_last_document_from_stray_output():
++    packet = b'progress 1\n{"mask": "decoy"}\n{"mask": [1, 0], "params": {}}\n'
++    assert decode_proposal(packet) == {"mask": [1, 0], "params": {}}
++
++
++def test_decode_proposal_keeps_failing_unreadable_packets():
++    for packet in (b"", b"not json at all", b'noise\n{"mask": [1,'):
++        with pytest.raises(ValueError):
++            decode_proposal(packet)
++
++
++def test_decode_proposal_rejects_a_document_with_trailing_garbage():
++    with pytest.raises(ValueError):
++        decode_proposal(b'{"mask": [1, 0]} trailing garbage')
+diff --git a/toporesearch/engine.py b/toporesearch/engine.py
+index 2cebf88..e0fb6c6 100644
+--- a/toporesearch/engine.py
++++ b/toporesearch/engine.py
+@@ -73,6 +73,46 @@ def fingerprints() -> dict:
+     }
+ 
+ 
++def _last_proposal_object(packet):
++    """Return the last complete JSON object in a noisy packet, or None."""
++    text = (
++        packet.decode("utf-8", errors="replace")
++        if isinstance(packet, (bytes, bytearray))
++        else str(packet)
++    )
++    decoder = json.JSONDecoder()
++    for line in reversed(text.splitlines()):
++        start = line.find("{")
++        while start != -1:
++            try:
++                value, end = decoder.raw_decode(line, start)
++            except ValueError:
++                value, end = None, -1
++            # Only accept a document that runs to the end of its line, so a
++            # truncated or trailing-garbage proposal is never silently used.
++            if isinstance(value, dict) and not line[end:].strip():
++                return value
++            start = line.find("{", start + 1)
++    return None
++
++
++def decode_proposal(packet):
++    """Parse the proposal document that worker.py writes to stdout.
++
++    worker.py keeps design.py's own stdout off the protocol channel, so the
++    packet is normally exactly one JSON document. Stay tolerant of stray output
++    that still reaches the channel by falling back to the last complete JSON
++    object; an unreadable packet keeps failing the candidate exactly as before.
++    """
++    try:
++        return json.loads(packet)
++    except ValueError:
++        recovered = _last_proposal_object(packet)
++        if recovered is None:
++            raise
++        return recovered
++
++
+ def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=False):
+     remaining = deadline - time.monotonic()
+     if remaining <= 0:
+@@ -194,7 +234,7 @@ def episode(
+                         )
+                 finally:
+                     row["worker_seconds"] = time.monotonic() - t_worker
+-                proposal = json.loads(packet)
++                proposal = decode_proposal(packet)
+                 from .problems import validate
+ 
+                 mask = validate(problem, proposal["mask"])
+diff --git a/toporesearch/worker.py b/toporesearch/worker.py
+index a23b50e..6eadb84 100644
+--- a/toporesearch/worker.py
++++ b/toporesearch/worker.py
+@@ -1,12 +1,49 @@
+-"""Single proposal process. Only the trusted installation supplies tool helpers."""
++"""Single proposal process. Only the trusted installation supplies tool helpers.
++
++The controller reads exactly one proposal document from this process's stdout.
++Anything design.py writes to stdout -- debug prints, progress output, output
++from child processes it starts -- would otherwise be interleaved with that
++document and make the controller record a failed candidate. The protocol
++channel is therefore detached before design.py runs: the real stdout is
++duplicated to a private descriptor and file descriptor 1 is pointed at stderr
++for the rest of the process. The proposal is written to the private descriptor,
++so it remains the only thing the controller reads on stdout, while arbitrary
++design.py output stays observable on stderr instead of corrupting the protocol.
++"""
+ 
+ import json
++import os
+ import runpy
+ import sys
+ from pathlib import Path
+ 
++
++def detach_stdout():
++    """Route fd 1 to stderr and return a private descriptor for the real stdout.
++
++    The descriptor-level redirect also covers writes that bypass ``sys.stdout``
++    (C extensions, ``os.write(1, ...)``, inherited child-process stdout) and
++    output flushed after ``propose_design`` returns.
++    """
++    channel = os.dup(1)
++    try:
++        os.dup2(2, 1)
++    except OSError:
++        # No usable stderr: discard stray output rather than lose the proposal.
++        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
++    return channel
++
++
++def emit(channel, text):
++    """Write the whole proposal document to the detached protocol descriptor."""
++    view = memoryview(text.encode())
++    while view:
++        view = view[os.write(channel, view):]
++
++
+ if __name__ == "__main__":
+     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+     request = json.load(sys.stdin)
++    protocol = detach_stdout()
+     result = runpy.run_path("design.py")["propose_design"](request)
+-    print(json.dumps(result, allow_nan=False))
++    emit(protocol, json.dumps(result, allow_nan=False) + "\n")
+
+===== END PATCH Pa4c9c6 =====
+
+===== PATCH Pfcec50 =====
+diff --git a/tests/test_proposal_protocol.py b/tests/test_proposal_protocol.py
+new file mode 100644
+index 0000000..fc2276d
+--- /dev/null
++++ b/tests/test_proposal_protocol.py
+@@ -0,0 +1,267 @@
++"""Regressions: stdout written by design.py must never corrupt the proposal packet."""
++
++import json
++from pathlib import Path
++import subprocess
++import sys
++import time
++
++import pytest
++
++from toporesearch.engine import PACKAGE, decode_proposal, episode, invoke
++from toporesearch.problems import CASES
++from toporesearch.sandbox import SandboxPolicy, build_docker_command, invoke_sandboxed
++
++NOISY_DESIGN = '''
++import atexit
++import os
++import subprocess
++import sys
++
++from toporesearch.strategies import next_candidate
++
++print("import-time noise")
++
++atexit.register(lambda: print("shutdown noise"))
++
++
++def propose_design(request):
++    print("progress step", request["step"])
++    sys.stdout.write('{"mask": "decoy from design.py"}\\n')
++    sys.stdout.flush()
++    os.write(1, b"raw descriptor noise\\n")
++    subprocess.run([sys.executable, "-c", "print('child process noise')"], check=True)
++    return next_candidate(request, "numerical")
++'''
++
++
++def run_worker(work: Path, request: dict) -> subprocess.CompletedProcess:
++    return subprocess.run(
++        [sys.executable, "-I", str(PACKAGE / "worker.py")],
++        cwd=work,
++        input=json.dumps(request).encode(),
++        capture_output=True,
++        timeout=60,
++        check=False,
++    )
++
++
++def test_worker_stdout_carries_only_the_proposal(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(NOISY_DESIGN)
++    problem = CASES["cantilever_2d"]
++    request = dict(
++        step=0,
++        seed=11,
++        domain=problem.domain().tolist(),
++        pads=problem.pads().tolist(),
++        target=int(problem.domain().sum() * problem.fraction),
++        best=None,
++        problem={"name": problem.name, "shape": list(problem.shape)},
++    )
++
++    proc = run_worker(work, request)
++
++    assert proc.returncode == 0, proc.stderr.decode(errors="replace")
++    # stdout must be exactly the proposal JSON, parseable without any cleaning.
++    proposal = json.loads(proc.stdout)
++    assert proposal["mask"]
++    assert isinstance(proposal["mask"][0], list)
++    noise = proc.stderr.decode(errors="replace")
++    for fragment in (
++        "import-time noise",
++        "progress step 0",
++        "decoy from design.py",
++        "raw descriptor noise",
++        "child process noise",
++        "shutdown noise",
++    ):
++        assert fragment in noise, fragment
++
++
++def test_worker_keeps_stdin_stdout_contract_for_clean_designs(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(
++        "def propose_design(request):\n"
++        "    return {'mask': [[1, 0]], 'params': {'step': request['step']}}\n"
++    )
++
++    proc = run_worker(work, {"step": 3})
++
++    assert proc.returncode == 0, proc.stderr.decode(errors="replace")
++    assert json.loads(proc.stdout) == {"mask": [[1, 0]], "params": {"step": 3}}
++    assert proc.stderr == b""
++
++
++def test_worker_failure_still_reports_on_stderr(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(
++        "print('noise before failure')\n"
++        "def propose_design(request):\n"
++        "    raise RuntimeError('design exploded')\n"
++    )
++
++    proc = run_worker(work, {"step": 0})
++
++    assert proc.returncode != 0
++    assert proc.stdout == b""
++    assert "design exploded" in proc.stderr.decode(errors="replace")
++
++
++def test_episode_survives_design_stdout_noise(tmp_path):
++    best, trace = episode(
++        CASES["cantilever_2d"],
++        11,
++        2,
++        NOISY_DESIGN,
++        tmp_path / "ep",
++        time.monotonic() + 60,
++    )
++    assert best is not None
++    assert len(trace) == 2
++    for row in trace:
++        assert "error" not in row, row
++        assert row["fem_calls"] == 1
++    assert all(r["feasible"] for r in trace)
++
++
++def test_noisy_invalid_geometry_is_not_charged(tmp_path):
++    source = (
++        "import os\n"
++        "print('noise')\n"
++        "os.write(1, b'more noise\\n')\n"
++        "def propose_design(request):\n"
++        "    print('still noisy')\n"
++        "    return {'mask': []}\n"
++    )
++    best, trace = episode(
++        CASES["cantilever_2d"], 11, 1, source, tmp_path / "ep", time.monotonic() + 60
++    )
++    assert best is None
++    assert trace[0]["fem_calls"] == 0
++    assert "error" in trace[0]
++
++
++def test_non_object_proposal_is_a_failed_candidate(tmp_path):
++    source = "print('noise')\ndef propose_design(request):\n    return [1, 2, 3]\n"
++    best, trace = episode(
++        CASES["cantilever_2d"], 11, 1, source, tmp_path / "ep", time.monotonic() + 60
++    )
++    assert best is None
++    assert trace[0]["fem_calls"] == 0
++    assert "error" in trace[0]
++
++
++def test_controller_recovers_proposal_from_polluted_packet(tmp_path):
++    """Defense in depth: even a polluted packet yields one charged valid proposal."""
++    problem = CASES["cantilever_2d"]
++    real = invoke
++
++    def polluting_invoke(command, work, deadline, data=None, **kwargs):
++        packet = real(command, work, deadline, data, **kwargs)
++        return b"debug line\n" + packet
++
++    from unittest.mock import patch
++
++    with patch("toporesearch.engine.invoke", side_effect=polluting_invoke):
++        best, trace = episode(
++            problem,
++            11,
++            1,
++            NOISY_DESIGN,
++            tmp_path / "ep",
++            time.monotonic() + 60,
++        )
++    assert best is not None
++    assert trace[0]["fem_calls"] == 1
++    assert "error" not in trace[0]
++
++
++def test_process_sandbox_policy_keeps_clean_packet(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text(NOISY_DESIGN)
++    problem = CASES["cantilever_2d"]
++    request = dict(
++        step=0,
++        seed=11,
++        domain=problem.domain().tolist(),
++        pads=problem.pads().tolist(),
++        target=int(problem.domain().sum() * problem.fraction),
++        best=None,
++        problem={"name": problem.name, "shape": list(problem.shape)},
++    )
++    packet = invoke_sandboxed(
++        work,
++        PACKAGE / "worker.py",
++        time.monotonic() + 60,
++        json.dumps(request).encode(),
++        SandboxPolicy(mode="process"),
++    )
++    assert decode_proposal(packet)["mask"]
++
++
++def test_docker_command_still_runs_the_isolated_worker(tmp_path):
++    work = tmp_path / "work"
++    work.mkdir()
++    (work / "design.py").write_text("def propose_design(r): return {'mask': []}\n")
++    cmd = build_docker_command(work, PACKAGE / "worker.py", SandboxPolicy(mode="docker"))
++    assert cmd[-3:] == ["python3", "-I", "/opt/runner/worker.py"]
++    assert f"{PACKAGE / 'worker.py'}:/opt/runner/worker.py:ro" in " ".join(cmd)
++    # The mounted worker is the same stdout-isolating entrypoint used in-process.
++    packet = invoke([sys.executable, "-I", str(PACKAGE / "worker.py")], work,
++                    time.monotonic() + 30, b'{"step": 0}')
++    assert json.loads(packet) == {"mask": []}
++
++
++def test_decode_proposal_fast_path():
++    packet = json.dumps({"mask": [[1]], "params": {"a": 1}}).encode()
++    assert decode_proposal(packet) == {"mask": [[1]], "params": {"a": 1}}
++    assert decode_proposal('{"mask": []}') == {"mask": []}
++
++
++def test_decode_proposal_recovers_from_interleaved_stdout():
++    proposal = {"mask": [[1, 0]], "params": {"nested": {"deep": [1, 2]}}}
++    packet = (
++        "debug: starting\n"
++        '{"mask": "decoy"}\n'
++        "progress 50%\n"
++        + json.dumps(proposal)
++        + "\n"
++    ).encode()
++    assert decode_proposal(packet) == proposal
++
++
++def test_decode_proposal_prefers_outermost_trailing_object():
++    proposal = {"mask": [[1]], "params": {"nested": {"deep": 1}}}
++    packet = ("noise {unbalanced\n" + json.dumps(proposal)).encode()
++    assert decode_proposal(packet) == proposal
++
++
++def test_decode_proposal_recovers_from_invalid_utf8_noise():
++    proposal = {"mask": [[1]]}
++    packet = b"\xff\xfe noise\n" + json.dumps(proposal).encode()
++    assert decode_proposal(packet) == proposal
++
++
++@pytest.mark.parametrize(
++    "packet",
++    [
++        b"",
++        b"no json here\n",
++        b'{"mask": [1]}{"truncated": ',
++        b'progress 100%\n{"mask": [1]} trailing words\n',
++    ],
++)
++def test_decode_proposal_still_rejects_unusable_packets(packet):
++    with pytest.raises(ValueError):
++        decode_proposal(packet)
++
++
++def test_decode_proposal_preserves_non_dict_payloads():
++    # A clean non-object payload parses exactly as json.loads did before; the
++    # controller then records it as a failed candidate without charging a solve.
++    assert decode_proposal(b"[1, 2, 3]\n") == [1, 2, 3]
+diff --git a/toporesearch/engine.py b/toporesearch/engine.py
+index 2cebf88..24a46c0 100644
+--- a/toporesearch/engine.py
++++ b/toporesearch/engine.py
+@@ -73,6 +73,50 @@ def fingerprints() -> dict:
+     }
+ 
+ 
++def _trailing_json_object(text):
++    """Return the outermost JSON object that terminates ``text``, if any."""
++    decoder = json.JSONDecoder()
++    trimmed = text.rstrip()
++    for index, char in enumerate(trimmed):
++        if char != "{":
++            continue
++        try:
++            value, end = decoder.raw_decode(trimmed, index)
++        except ValueError:
++            continue
++        if end == len(trimmed) and isinstance(value, dict):
++            return value
++    return None
++
++
++def decode_proposal(packet):
++    """Parse a worker packet, tolerating stdout noise from design.py.
++
++    worker.py keeps design.py's stdout off the proposal channel, so a packet is
++    normally exactly one JSON document and takes the fast path below. The
++    fallback recovers the JSON object that terminates the payload, which is the
++    proposal the worker emitted last; anything else is still a failure.
++    """
++    if isinstance(packet, (bytes, bytearray)):
++        raw = bytes(packet)
++        try:
++            text = raw.decode("utf-8")
++        except UnicodeDecodeError:
++            recovered = _trailing_json_object(raw.decode("utf-8", errors="replace"))
++            if recovered is None:
++                raise
++            return recovered
++    else:
++        text = packet
++    try:
++        return json.loads(text)
++    except ValueError:
++        recovered = _trailing_json_object(text)
++        if recovered is None:
++            raise
++        return recovered
++
++
+ def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=False):
+     remaining = deadline - time.monotonic()
+     if remaining <= 0:
+@@ -194,7 +238,7 @@ def episode(
+                         )
+                 finally:
+                     row["worker_seconds"] = time.monotonic() - t_worker
+-                proposal = json.loads(packet)
++                proposal = decode_proposal(packet)
+                 from .problems import validate
+ 
+                 mask = validate(problem, proposal["mask"])
+diff --git a/toporesearch/worker.py b/toporesearch/worker.py
+index a23b50e..a9a9fac 100644
+--- a/toporesearch/worker.py
++++ b/toporesearch/worker.py
+@@ -1,12 +1,50 @@
+ """Single proposal process. Only the trusted installation supplies tool helpers."""
+ 
+ import json
++import os
+ import runpy
+ import sys
+ from pathlib import Path
+ 
++
++def _sink_fd():
++    """Descriptor that absorbs untrusted stdout: stderr, or devnull if closed."""
++    try:
++        os.fstat(2)
++    except OSError:
++        return os.open(os.devnull, os.O_WRONLY)
++    return 2
++
++
++def _write_all(fd, payload):
++    view = memoryview(payload)
++    while view:
++        view = view[os.write(fd, view):]
++
++
+ if __name__ == "__main__":
+     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+     request = json.load(sys.stdin)
+-    result = runpy.run_path("design.py")["propose_design"](request)
+-    print(json.dumps(result, allow_nan=False))
++
++    # The proposal packet is the only thing the controller may read on stdout, so
++    # keep a private duplicate of the real stdout and point descriptor 1 (and
++    # sys.stdout) at stderr for the rest of the process. Everything design.py
++    # writes -- print(), logging, direct os.write(1, ...), child processes that
++    # inherit descriptor 1, and interpreter-shutdown flushes -- then lands on
++    # stderr and can never interleave with the packet emitted below.
++    channel = os.dup(1)
++    os.set_inheritable(channel, False)
++    try:
++        sys.stdout.flush()
++    except (AttributeError, ValueError, OSError):
++        pass
++    os.dup2(_sink_fd(), 1)
++    sys.stdout = sys.stderr
++    try:
++        result = runpy.run_path("design.py")["propose_design"](request)
++        payload = (json.dumps(result, allow_nan=False) + "\n").encode("utf-8")
++    except BaseException:
++        os.close(channel)
++        raise
++    _write_all(channel, payload)
++    os.close(channel)
+
+===== END PATCH Pfcec50 =====
+
+===== PATCH P0e91ef =====
+diff --git a/tests/test_proposal_protocol.py b/tests/test_proposal_protocol.py
+new file mode 100644
+index 0000000..7753e73
+--- /dev/null
++++ b/tests/test_proposal_protocol.py
+@@ -0,0 +1,262 @@
++"""Regressions: design.py stdout must never corrupt the proposal packet."""
++
++from dataclasses import asdict
++import json
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import time
++import unittest
++from unittest.mock import patch
++
++from toporesearch.engine import (
++    PACKAGE,
++    episode,
++    invoke,
++    parse_proposal,
++    strategy_source,
++)
++from toporesearch.fem import evaluate as real_evaluate
++from toporesearch.problems import CASES
++from toporesearch.sandbox import SandboxPolicy, build_docker_command
++
++
++NOISY_SOURCE = """\
++import atexit
++import os
++import subprocess
++import sys
++
++from toporesearch.strategies import next_candidate
++
++print("import-time debug line")
++sys.stdout.write("partial debug line without newline")
++sys.stdout.flush()
++os.write(1, b"raw descriptor write at import\\n")
++atexit.register(lambda: print("atexit noise after the packet"))
++
++
++def propose_design(request):
++    print('{"mask": "decoy object that is not the proposal"}')
++    os.write(1, b"raw descriptor write inside propose_design\\n")
++    sys.stdout.buffer.write(b"buffered binary noise\\n")
++    sys.stdout.buffer.flush()
++    subprocess.run([sys.executable, "-c", "print('child process noise')"], check=True)
++    return next_candidate(request, "numerical")
++"""
++
++
++INVALID_NOISY_SOURCE = """\
++import os
++
++print("debug before an invalid proposal")
++os.write(1, b"raw noise before an invalid proposal\\n")
++
++
++def propose_design(request):
++    print("debug inside an invalid proposal")
++    return {"mask": []}
++"""
++
++
++def _request(problem, step=0, seed=11):
++    return dict(
++        step=step,
++        seed=seed,
++        domain=problem.domain().tolist(),
++        pads=problem.pads().tolist(),
++        target=int(problem.domain().sum() * problem.fraction),
++        best=None,
++        problem={**asdict(problem), "bc_type": problem.bc_type},
++    )
++
++
++class WorkerChannelIsolation(unittest.TestCase):
++    def test_worker_stdout_carries_only_the_proposal(self):
++        problem = CASES["cantilever_2d"]
++        with tempfile.TemporaryDirectory() as tmp:
++            work = Path(tmp)
++            (work / "design.py").write_text(NOISY_SOURCE)
++            packet = invoke(
++                [sys.executable, "-I", str(PACKAGE / "worker.py")],
++                work,
++                time.monotonic() + 60,
++                json.dumps(_request(problem)).encode(),
++            )
++        # Strict decoding: nothing but the proposal document reaches stdout.
++        proposal = json.loads(packet)
++        self.assertIsInstance(proposal, dict)
++        self.assertEqual(len(proposal["mask"]), problem.shape[0])
++        self.assertEqual(len(proposal["mask"][0]), problem.shape[1])
++        self.assertEqual(proposal["params"], [0.75, 0.10, 0.65])
++        text = packet.decode()
++        for leaked in (
++            "debug",
++            "decoy",
++            "noise",
++            "raw descriptor",
++            "child process",
++            "atexit",
++        ):
++            self.assertNotIn(leaked, text)
++
++    def test_worker_keeps_design_output_on_stderr(self):
++        problem = CASES["cantilever_2d"]
++        with tempfile.TemporaryDirectory() as tmp:
++            work = Path(tmp)
++            (work / "design.py").write_text(NOISY_SOURCE)
++            proc = subprocess.run(
++                [sys.executable, "-I", str(PACKAGE / "worker.py")],
++                cwd=work,
++                input=json.dumps(_request(problem)).encode(),
++                capture_output=True,
++                timeout=120,
++                check=True,
++            )
++        json.loads(proc.stdout)  # stdout stays a single JSON document
++        stderr = proc.stderr.decode()
++        for expected in (
++            "import-time debug line",
++            "partial debug line without newline",
++            "raw descriptor write at import",
++            "decoy object that is not the proposal",
++            "raw descriptor write inside propose_design",
++            "buffered binary noise",
++            "child process noise",
++            "atexit noise after the packet",
++        ):
++            self.assertIn(expected, stderr)
++
++    def test_worker_still_reports_broken_proposals(self):
++        problem = CASES["cantilever_2d"]
++        with tempfile.TemporaryDirectory() as tmp:
++            work = Path(tmp)
++            (work / "design.py").write_text("def propose_design(r): raise RuntimeError('boom')\n")
++            with self.assertRaises(ValueError):
++                invoke(
++                    [sys.executable, "-I", str(PACKAGE / "worker.py")],
++                    work,
++                    time.monotonic() + 60,
++                    json.dumps(_request(problem)).encode(),
++                )
++
++
++class EpisodeProtocol(unittest.TestCase):
++    def test_noisy_proposal_is_accepted_and_charged_once(self):
++        problem = CASES["cantilever_2d"]
++        charged = []
++
++        def counting(problem_, mask, refinement=1):
++            charged.append(refinement)
++            return real_evaluate(problem_, mask, refinement=refinement)
++
++        with tempfile.TemporaryDirectory() as tmp:
++            out = Path(tmp) / "episode"
++            with patch("toporesearch.engine.evaluate", side_effect=counting):
++                best, trace = episode(
++                    problem, 11, 2, NOISY_SOURCE, out, time.monotonic() + 120
++                )
++        self.assertIsNotNone(best)
++        self.assertGreater(best["score"], 0.0)
++        self.assertEqual(len(trace), 2)
++        self.assertEqual(len(charged), 2)
++        for row in trace:
++            self.assertNotIn("error", row)
++            self.assertTrue(row["feasible"])
++            self.assertEqual(row["fem_calls"], 1)
++        self.assertEqual(sum(r["fem_calls"] for r in trace), 2)
++
++    def test_noisy_invalid_geometry_still_consumes_no_fem_call(self):
++        problem = CASES["cantilever_2d"]
++
++        def forbidden(problem_, mask, refinement=1):
++            raise AssertionError("invalid geometry must not reach the solver")
++
++        with tempfile.TemporaryDirectory() as tmp:
++            out = Path(tmp) / "episode"
++            with patch("toporesearch.engine.evaluate", side_effect=forbidden):
++                best, trace = episode(
++                    problem, 11, 1, INVALID_NOISY_SOURCE, out, time.monotonic() + 60
++                )
++        self.assertIsNone(best)
++        self.assertEqual(len(trace), 1)
++        self.assertEqual(trace[0]["fem_calls"], 0)
++        self.assertIn("binary value", trace[0]["error"])
++
++    def test_noisy_proposal_survives_process_sandbox(self):
++        problem = CASES["cantilever_2d"]
++        with tempfile.TemporaryDirectory() as tmp:
++            out = Path(tmp) / "episode"
++            best, trace = episode(
++                problem,
++                11,
++                1,
++                NOISY_SOURCE,
++                out,
++                time.monotonic() + 120,
++                sandbox=SandboxPolicy(mode="process"),
++            )
++        self.assertIsNotNone(best)
++        self.assertEqual(trace[0]["fem_calls"], 1)
++        self.assertNotIn("error", trace[0])
++
++    def test_quiet_source_behaviour_is_unchanged(self):
++        problem = CASES["cantilever_2d"]
++        with tempfile.TemporaryDirectory() as tmp:
++            out = Path(tmp) / "episode"
++            best, trace = episode(
++                problem, 11, 1, strategy_source("numerical"), out, time.monotonic() + 60
++            )
++        self.assertIsNotNone(best)
++        self.assertEqual(trace[0]["fem_calls"], 1)
++        self.assertNotIn("error", trace[0])
++
++
++class PacketDecoding(unittest.TestCase):
++    def test_clean_packet_decodes_as_before(self):
++        packet = json.dumps({"mask": [[1, 0]], "params": [1]}).encode()
++        self.assertEqual(parse_proposal(packet), {"mask": [[1, 0]], "params": [1]})
++
++    def test_stray_output_around_the_document_is_tolerated(self):
++        packet = (
++            b"debug line\n"
++            b'{"mask": "decoy"}\n'
++            b'{"mask": [[1]], "params": [2]}\n'
++            b"trailing noise\n"
++        )
++        self.assertEqual(parse_proposal(packet), {"mask": [[1]], "params": [2]})
++
++    def test_document_spanning_the_tail_is_preferred(self):
++        packet = b'noise {"mask": "decoy"} {"mask": [[1]]}'
++        self.assertEqual(parse_proposal(packet), {"mask": [[1]]})
++
++    def test_unusable_packets_still_fail(self):
++        for packet in (
++            b"",
++            b"not json at all",
++            b"debug only\n",
++            b'{"mask": [1]',
++            b"\x00\x01\x02",
++        ):
++            with self.subTest(packet=packet):
++                with self.assertRaises(ValueError):
++                    parse_proposal(packet)
++
++
++class SandboxCommand(unittest.TestCase):
++    def test_docker_command_still_runs_the_worker(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            work = Path(tmp)
++            (work / "design.py").write_text(NOISY_SOURCE)
++            cmd = build_docker_command(
++                work, PACKAGE / "worker.py", SandboxPolicy(mode="docker")
++            )
++        self.assertEqual(cmd[-3:], ["python3", "-I", "/opt/runner/worker.py"])
++        worker = str((PACKAGE / "worker.py").resolve())
++        self.assertIn(f"{worker}:/opt/runner/worker.py:ro", cmd)
++        self.assertTrue(any(p.endswith(":/workspace/design.py:ro") for p in cmd))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/toporesearch/engine.py b/toporesearch/engine.py
+index 2cebf88..81d315c 100644
+--- a/toporesearch/engine.py
++++ b/toporesearch/engine.py
+@@ -73,6 +73,46 @@ def fingerprints() -> dict:
+     }
+ 
+ 
++def _last_json_object(packet):
++    """Return the last complete top-level JSON object in a byte/str packet."""
++    if isinstance(packet, (bytes, bytearray, memoryview)):
++        text = bytes(packet).decode("utf-8", errors="replace")
++    else:
++        text = str(packet)
++    decoder = json.JSONDecoder()
++    found, start = None, text.find("{")
++    while start != -1:
++        try:
++            obj, end = decoder.raw_decode(text, start)
++        except ValueError:
++            pass
++        else:
++            if isinstance(obj, dict):
++                found = obj
++                if not text[end:].strip():
++                    # A document that spans the rest of the stream is the best match.
++                    return obj
++        start = text.find("{", start + 1)
++    return found
++
++
++def parse_proposal(packet):
++    """Decode a worker packet, tolerating stray output around the JSON document.
++
++    worker.py keeps design.py output off the packet channel, so a clean packet
++    decodes exactly as before. The fallback only recovers a proposal that is
++    still present in the stream; anything else raises ValueError, which the
++    episode records as a failed candidate without charging a FEM call.
++    """
++    try:
++        return json.loads(packet)
++    except ValueError as exc:
++        recovered = _last_json_object(packet)
++        if recovered is None:
++            raise ValueError(f"unreadable proposal packet: {exc}") from exc
++        return recovered
++
++
+ def invoke(command, work, deadline, data=None, *, extra_env=(), redact_failure=False):
+     remaining = deadline - time.monotonic()
+     if remaining <= 0:
+@@ -194,7 +234,7 @@ def episode(
+                         )
+                 finally:
+                     row["worker_seconds"] = time.monotonic() - t_worker
+-                proposal = json.loads(packet)
++                proposal = parse_proposal(packet)
+                 from .problems import validate
+ 
+                 mask = validate(problem, proposal["mask"])
+diff --git a/toporesearch/worker.py b/toporesearch/worker.py
+index a23b50e..337e6e0 100644
+--- a/toporesearch/worker.py
++++ b/toporesearch/worker.py
+@@ -1,12 +1,58 @@
+-"""Single proposal process. Only the trusted installation supplies tool helpers."""
++"""Single proposal process. Only the trusted installation supplies tool helpers.
++
++The controller reads exactly one JSON document from this process's stdout, so no
++output produced by design.py may reach that channel: debug ``print`` calls,
++progress bars, direct writes to file descriptor 1, buffered binary writes, or
++child processes that inherit stdout would otherwise interleave with the packet
++and turn a valid proposal into a failed candidate.
++
++The real stdout descriptor is therefore duplicated into a private channel before
++design.py is loaded, descriptor 1 and ``sys.stdout`` are repointed at stderr for
++the remainder of the process (including interpreter shutdown), and the proposal
++is written to the private channel only. The request is still read from stdin and
++the proposal is still emitted as a single JSON document on the real stdout.
++"""
+ 
+ import json
++import os
+ import runpy
+ import sys
+ from pathlib import Path
+ 
++
++def reserve_stdout():
++    """Claim the real stdout descriptor and route every other write to stderr."""
++    channel = os.dup(1)
++    try:
++        sys.stdout.flush()
++    except (AttributeError, OSError, ValueError):
++        pass
++    try:
++        # Descriptor-level redirect: catches print(), sys.__stdout__, C-level
++        # writes and inherited child stdout, none of which honour sys.stdout.
++        os.dup2(2, 1)
++    except OSError:
++        # No usable stderr to borrow; Python-level writes still go to stderr.
++        pass
++    sys.stdout = sys.stderr
++    return channel
++
++
++def emit(channel, result):
++    """Write the proposal packet to the reserved channel, then release it."""
++    try:
++        sys.stderr.flush()
++    except (AttributeError, OSError, ValueError):
++        pass
++    payload = memoryview(json.dumps(result, allow_nan=False).encode() + b"\n")
++    while payload:
++        payload = payload[os.write(channel, payload) :]
++    os.close(channel)
++
++
+ if __name__ == "__main__":
+     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+     request = json.load(sys.stdin)
++    stdout_channel = reserve_stdout()
+     result = runpy.run_path("design.py")["propose_design"](request)
+-    print(json.dumps(result, allow_nan=False))
++    emit(stdout_channel, result)
+
+===== END PATCH P0e91ef =====

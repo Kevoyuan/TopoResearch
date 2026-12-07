@@ -1,0 +1,542 @@
+You are a software engineer working on the TopoResearch repository.
+
+WORKING DIRECTORY: /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-f871427b
+Work ONLY inside that directory. Do not read, list or modify any path outside it: no
+parent directories, no sibling directories, no other checkouts. Everything you need is
+inside it.
+
+PROJECT DOCUMENTATION PROVIDED TO YOU
+===== README.md =====
+# TopoResearch
+
+*Autonomous algorithm discovery for physics-constrained structural optimization.*
+
+![TopoResearch autonomous ratchet progress and 3D von Mises stress evolution](docs/teaser.png)
+
+Inspired by [Karpathy's autoresearch](https://github.com/karpathy/autoresearch), TopoResearch replaces GPU model training with CPU finite element analysis (FEA). Instead of asking an AI agent to generate a single structure, we give it a small, self-contained topology optimization codebase and let it iteratively modify the *optimization algorithm* itself under fixed computational budgets—pure CPU (`numpy` + `scipy`), zero model training, and no hidden test server.
+
+Rather than claiming universal superiority over classical optimizers, this project investigates where autonomous algorithm discovery works, where it fails, and how physical priors, numerical accuracy, compute budgets, and boundary-condition transfer govern the outcome.
+
+## How it works
+
+The loop is intentionally split into four small pieces:
+
+- **`toporesearch/problems.py` & `fem.py` (read-only)** — 2D/3D linear-elastic voxel domains (cantilevers, L-brackets, holed domains, simply-supported bridges, dual-ear mounting brackets), geometry feasibility checks (pads, 4/6-face connectivity, volume cap), and a 0.5 mm P1 simplex FEM solver (`--refinement 2`). SHA-256 verified on every revision.
+- **`design.py` (mutable)** — the *only* file the agent edits. Implements `propose_design(request)` returning a binary mask from `domain`, `pads`, `target`, `load_axes`, `bc_type`, and `best["energy"]`.
+- **`toporesearch/assets/program.md` (brief)** — human-written objective, constraints, and protocol rules, paired with `history.json` and `evidence.json`.
+- **`toporesearch/engine.py` (ratchet)** — evaluates each edit in an isolated worker (`--sandbox process` by default, optional fail-closed `--sandbox docker`), keeps a revision only if 100% feasible and compliance drops (`Δ < -1e-9`), otherwise rolls back, and archives `accepted.py`, `results.tsv`, and SHA-256 manifests.
+
+## What we found
+
+Across 9 phases of controlled experiments (82 passing tests, independent `scikit-fem 12.0.2` cross-verification, classical baselines, 3,000-call ablation, and matched-budget outer-loop controls):
+
+- **Numerical agreement is machine-precision**: internal P1 FEM matches independent `scikit-fem` P1 to within `4.45e-12` max relative compliance error (`1.26e-12` in Phase 8; `7.48e-13` on non-cantilever held-out tests).
+- **Evaluator accuracy beats search cleverness**: on 1.0 mm coarse grids, agents reliably overfit mesh artifacts and regressed on fine-mesh blind tests; switching to 0.5 mm (`--refinement 2`) fixed ranking inversion.
+- **Initialization vs. feedback split**: 3,000-call component ablation shows ~98% of the discovered `phase6` algorithm's gain on rectangular cantilevers comes from its Call-1 load-aware prior, whereas on L-brackets and holed domains subsequent strain-energy BESO feedback drives the real gains (`-41.8%` from Call 1 to Call 100 on `holed_cantilever_z`). High-budget plateaus come from `staleness` saturation (`42–67` duplicate proposals per 100 calls).
+- **Priors can fail sharply across boundary conditions**: transferring the cantilever-tuned `phase6` algorithm to a slender simply-supported bridge (`bridge_heldout_long`) caused a **`+23.0%`** compliance regression relative to `reference_beso`.
+- **LLM outer-loop discovery has higher peak potential, but high cost and variance**: under a matched 144-FEM-call development budget on non-cantilever domains from a common `reference_beso` start, the best LLM trajectory (`llm_codex_run2`) gained **`+7.18%`** on dev (vs. `+4.79%` random genome, `+2.30%` evolutionary genome) and ranked 1st on both unseen bridges—but LLM runs took **`~15.6×`** longer wall-clock time (`623.4 s` and `145k–199k` tokens vs. `39.9 s` and `0` tokens), exhibited single-run regression on unseen biaxial loading (`llm_codex_run1`: `+7.0%`), and did **not** establish superior average held-out performance over non-LLM search in this small sample.
+
+![Phase 9 outer-loop cost and held-out generalization trade-off](docs/figures/outer_loop_tradeoff.png)
+
+## Quickstart
+
+Requires Python 3.9–3.12 (tested on 3.12):
+
+```sh
+python3.12 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt -e '.[visualization]'
+
+toporesearch demo --out runs/demo
+toporesearch compare --research-run runs/demo --suite heldout --mode both --budget 5 --max-proposals 25 --out runs/compare
+```
+
+For external LLM agents (OpenAI-compatible API, Ollama/vLLM, Codex CLI, `exchange-editor`), the full CLI reference, Docker container sandbox (`--sandbox docker`), and study reproduction scripts, see **[docs/usage.md](docs/usage.md)**.
+
+## Experiment log (Phases 1–9)
+
+| Phase | Question | Key result | Report |
+| :---: | --- | --- | --- |
+| 1–2 | Can a coding agent improve an optimizer autonomously? | Dev dropped `6.89%`, but trailed initial heuristic on fine-mesh transfer | [study](results/autonomous-study/README.md) |
+| 3 | Are gains reproducible? | 3 runs gained `8.1%–10.4%` on coarse dev; confirmed coarse-grid overfitting | [phase 3](results/phase3-replication/README.md) |
+| 4 | Does evaluator resolution fix ranking? | 0.5 mm (`--refinement 2`) fixed ranking inversion and Case A regression | [phase 4](results/phase4-fine-mesh/README.md) |
+| 5 | Does multi-load dev close the gap with SIMP? | Beat 480-solve random control; matched `simp-100` on Case B, exposed uniaxial/biaxial trade-off | [phase 5](results/phase5-multiload-dev/README.md) |
+| 6 | Does exposing `load_axes` resolve the trade-off? | Model-agnostic `exchange-editor` discovered load-aware prior + BESO, beating `simp-100` on both cases in 25 calls | [phase 6](results/phase6-load-aware/README.md) |
+| 7 | Does the frozen strategy transfer to new sizes? | Cleared preregistered 3-pt margin at 0.5 mm and 0.333 mm in 3 of 4 configs | [phase 7](results/phase7-transfer/README.md) |
+| 8 | Does it hold against strong non-LLM controls & Q1? | `scikit-fem` P1 verified (`1.26e-12`); led 4/5 cases on P1 & Q1 (`rectangle_yz` Q1 slightly favored `general_simp`) | [phase 8](results/phase8-controls/README.md) |
+| 9 | What drives gains & what does the LLM add? | Prior vs. BESO regime split (`4.45e-12`), `+23.0%` BC overfit, `+7.18%` peak vs. `15.6×` cost & mean variance | [ablation](results/phase9-ablation/README.md) · [outer-loop](results/phase9-outer-loop/README.md) |
+
+Deeper documentation: [Technical Report (ZH)](docs/technical_report.md) · [Evaluation Protocol](docs/protocol.md) · [Coding-Agent Contract](docs/agent_interface.md) · [CLI & Docker Usage](docs/usage.md) · [Limitations](docs/limitations.md). Historical evaluator checkouts: `v2.1.0` (Phases 8–9), `v2.0.0` (Phase 6), `archive/v1-multibackend` (Phases 1–3 & archived multi-backend prototypes).
+
+## Scope & license
+
+TopoResearch is exploratory research software for small linear-elastic voxel benchmarks (`< 500` cells) and does not certify structural safety or manufacturability. Default `--sandbox process` is for trusted-local runs; use `--sandbox docker` ([Dockerfile.sandbox](Dockerfile.sandbox)) for untrusted generated code. MIT-licensed ([LICENSE](LICENSE)).
+
+
+===== CHANGELOG.md =====
+# Changelog
+
+## 2.1.0 — Phase 8 fixes, Phase 9 ablation & outer-loop controls, container sandbox & final closeout docs (2026-12-02)
+
+- Refactored root `README.md` into a final research-project homepage with key findings, peak & mean benchmark tables, historical commit reproducibility guide, and data-driven publication figures (`docs/figures/`, `scripts/generate_readme_figures.py`); moved full CLI/adapter/Docker usage to `docs/usage.md` and updated `docs/technical_report.md` through Phase 9 (`v2.1.0`).
+- Unified manifest provenance and append-only archiving (`toporesearch/manifest.py`): added strict SHA-256 cache verification (`case`, `strategy`, `evaluator`, `seed`, `budget`, `runtime_seconds > 0`, `best.npz` mask digest) and non-overwriting run directories (`allocate_run_dir`), fixing Phase 8 cache reuse and overwriting bugs.
+- Fixed Phase 8 runtime profiling and wall-clock protocol (`toporesearch/engine.py`, `results/phase8-controls/run_study.py`): recorded per-step `worker_seconds`, `fem_seconds`, and `seconds`; reconciled `process_and_controller_overhead_s` directly with archived episodes; removed the 200-iteration cap on `GeneralSIMP` wall-clock runs; standardized `reference_beso` naming with Huang & Xie (2007/2010) attribution.
+- Generalized physics, cross-solver, and SIMP to non-cantilever boundary conditions (`toporesearch/problems.py`, `fem.py`, `cross_solver.py`, `baselines.py`): added `SimplySupportedProblem` and `MountingBracketProblem` (`<= 4.45e-12` P1 cross-solver match).
+- Added Phase 9 component ablation & BC generalization (`toporesearch/ablation.py`, `results/phase9-ablation/`) and matched-budget outer-loop LLM vs. non-LLM discovery controls (`toporesearch/outer_baselines.py`, `outer_study.py`, `results/phase9-outer-loop/`).
+- Added fail-closed Docker worker sandboxing (`Dockerfile.sandbox`, `toporesearch/sandbox.py`, CLI `--sandbox docker`).
+
+## 2.0.0 — TopoResearch minimal CPU core (2026-12-01)
+
+- Renamed project, Python package, and CLI from `AutoMODSIM` (`automodsim`) to `TopoResearch` (`toporesearch`); archived full v1 multi-backend preview at tag `archive/v1-multibackend`.
+- Consolidated codebase to a ~1,600-line CPU core (`problems`, `fem`, `strategies`, `worker`, `engine`, `simp`, `comparison`, `codex_editor`, `report`, `cli`) with a single CI workflow and focused protocol/limitations docs.
+- Added `--refinement` (1/2/3x mesh refinement with aggregated design-grid `cell_energy`) and enriched `evidence.json` per-case feedback to prevent coarse-grid ranking inversion.
+- Expanded `DEV` with `multi_load_dev` `(8, 5, 4)` alongside `cantilever_2d` and `cantilever_3d`, and expanded default held-out `FINAL_SEEDS` to five independent seeds `(47, 53, 67, 71, 83)`.
+- Added `Problem.load_axes`, model-agnostic `toporesearch exchange-editor`, Karpathy-style README teaser (`docs/teaser.png`), and Phase 3–6 autonomous studies.
+
+## 1.0.0rc2 — Research Preview candidate (not yet released)
+
+- Harden volume projection, numerical research outcomes, timeout evidence and held-out seed independence.
+- Verify current Point-E, CLIP and Qwen checkpoint integrity, record Qwen ancillary hashes and runtime versions, and protect individual JSON ledger records against failed writes.
+- Generalize the release audit and require exact-commit fresh flagship evidence plus explicit publication authorization.
+- Historical release evidence remains tied to its original revision. The candidate is not a verified release until the final gates pass.
+
+## 1.0.0rc1 — Research Preview candidate
+
+- Unified versioned numerical and native 3D research workflows, stage manifests, offline evidence viewer and independent frozen evaluation.
+- Verified optional CPU Point-E native generation, OAT 2D diffusion, differentiable physics guidance, and bounded live Qwen formula and Python-source discovery.
+- Added real PhysicsNeMo implicit meshing and volume checks, conventional filtered SIMP, three-level mesh sensitivity and new-problem source transfer.
+- Added an experimental official OAT3D GPU adapter and verified CPU conditioning only; actual OAT3D neural inference is unverified.
+- Negative results are part of the evidence: no stable LLM performance advantage, and mesh convergence is not established.
+- Candidate packaging and release verification; no stable production release or published package is implied.
+
+## 0.2.0
+
+Added volumetric tetrahedral elasticity, distributed-load benchmarks, development and held-out suites, bounded algorithm research, optional adapter probes, field archives and research figures. Preserved the cantilever-v1 CLI and historical tests.
+
+## Initial local prototype
+
+Implemented the two-dimensional plane-stress cantilever, deterministic taper sweep, trial snapshots and JSON evaluation.
+
+
+===== docs/usage.md =====
+# CLI Reference, LLM Adapters & Container Sandbox
+
+This document collects the full command reference, external LLM editor recipes, and optional Docker container isolation commands moved out of the root [README.md](../README.md). For the coding-agent workspace contract, see [agent_interface.md](agent_interface.md).
+
+## Installation
+
+Use Python 3.9–3.12 (verified on Python 3.12.13) in a fresh virtual environment:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt -e '.[dev,visualization]'
+```
+
+Optional extras in `pyproject.toml`:
+- `.[visualization]` — installs `matplotlib>=3.8` for static reports and figure generation.
+- `.[cross-solver]` — installs `scikit-fem>=10` for independent P1/Q1 FEM verification.
+- `.[dev]` — installs `pytest>=8` and `scikit-fem>=10`.
+
+---
+
+## CLI Command Reference
+
+| Command | Role |
+| --- | --- |
+| `toporesearch research` | Run the outer keep/discard algorithm discovery loop |
+| `toporesearch demo` | Run a short deterministic heuristic research loop + static report |
+| `toporesearch compare` | Evaluate frozen accepted strategies on development or held-out suites |
+| `toporesearch validate` | Re-evaluate a frozen winner on held-out `bracket_3d` and `multi_load` cases |
+| `toporesearch generate` | Run a single strategy episode (`random`, `numerical`, `hybrid`, `procedural`) |
+| `toporesearch simp` | Run the CPU filtered SIMP baseline and mesh-refinement check |
+| `toporesearch replay` | Independently replay a saved `.npz` binary mask in FEM |
+| `toporesearch report` | Render static figures from an existing research run |
+| `toporesearch api-editor` | Minimal OpenAI-compatible LLM API / Ollama editor adapter |
+| `toporesearch codex-editor` | Built-in Codex CLI workspace-write editor adapter |
+| `toporesearch exchange-editor` | Model-agnostic file-exchange editor adapter |
+
+---
+
+## Running External LLM Coding Agents
+
+### 1. Any OpenAI-Compatible API (OpenAI, DeepSeek, OpenRouter, etc.)
+
+```sh
+export LLM_API_KEY="sk-..."
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 --out runs/api --agent-env LLM_API_KEY \
+  --agent-command toporesearch api-editor \
+  --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+```
+
+### 2. Local GPU LLM via Ollama / vLLM (No API Key Required)
+
+```sh
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 --out runs/ollama \
+  --agent-command toporesearch api-editor \
+  --base-url http://localhost:11434/v1 --model qwen2.5-coder:14b
+```
+
+### 3. OpenAI Codex CLI
+
+```sh
+toporesearch research --agent coding --iterations 20 --budget 5 --fem-budget 420 \
+  --seconds 21600 --experiment-seconds 900 --patience 20 --out runs/codex \
+  --agent-env HOME --agent-env CODEX_HOME \
+  --agent-command toporesearch codex-editor
+```
+
+### 4. Model-Agnostic File Exchange (`exchange-editor`)
+
+Use `toporesearch exchange-editor` when delegating edits to any external agent, subagent, or human-in-the-loop workflow without binding to a specific provider SDK. See [results/phase6-load-aware/protocol.md](../results/phase6-load-aware/protocol.md) for the exact Phase 6 protocol.
+
+---
+
+## Optional Docker Container Sandbox
+
+By default, proposal workers run under `--sandbox process` (`python -I worker.py`), which protects against accidental interference in trusted-local setups but is not a hard security boundary.
+
+To isolate untrusted `design.py` proposals in a network-disabled, read-only, non-root (`65534:65534`), capability-dropped container built from [Dockerfile.sandbox](../Dockerfile.sandbox) with fail-closed behavior if Docker is unavailable:
+
+```sh
+docker build -f Dockerfile.sandbox -t toporesearch-sandbox:latest .
+
+toporesearch research --sandbox docker --sandbox-image toporesearch-sandbox:latest \
+  --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 --out runs/docker-study \
+  --agent-command toporesearch api-editor --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+```
+
+The same `--sandbox docker --sandbox-image toporesearch-sandbox:latest` flags are supported by `toporesearch compare` and preserved inside frozen comparison manifests for replay.
+
+---
+
+## Reproducing Published Studies & Figures
+
+All published studies use single-threaded BLAS for deterministic CPU benchmarking and append-only run directories:
+
+```sh
+# Run unit and regression test suite (82 tests)
+pytest -q
+
+# Reproduce Phase 8 strong non-LLM controls, cross-solver audit & profiling
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  python results/phase8-controls/run_study.py --publish
+
+# Reproduce Phase 9 component ablation, BESO sensitivity & BC generalization
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  python results/phase9-ablation/run_ablation.py --publish
+
+# Reproduce Phase 9 matched-budget outer-loop controls
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  python results/phase9-outer-loop/run_outer_study.py --publish
+
+# Regenerate README and technical report figures from archived JSON data
+python scripts/generate_readme_figures.py
+```
+
+
+===== docs/protocol.md =====
+# Selection protocol
+
+The primary objective is minimum compliance under a hard cap of 75% of allowed domain volume. This choice holds material allowance constant and permits direct stiffness comparisons. Feasibility requires a valid attached mesh, a successful physical solve and compliance with the cap. Mass, stress and displacement are reported individually.
+
+Development runs the three development cases (`cantilever_2d`, `cantilever_3d`, and `multi_load_dev`) with seeds 11 and 29 (optionally at refined mesh spacing via `--refinement`). Five proposals per episode provide equal opportunities and a common upper bound on FEM calls. Invalid geometry consumes a proposal and zero simulations. An over-volume but mechanically valid solve consumes one simulation and cannot win. There is no credit for unsolved cases. For each case and seed retain the lowest feasible compliance. Normalize it by F²L³/(3EI), where I = width × height³/12 for the full rectangular envelope, then average the six ratios. This beam expression gives a common scale. It is not the ground truth of the continuum 3D problem. Feasible revisions need a reduction greater than 1e-9 to displace the incumbent.
+
+The final evaluation command verifies the evaluator hashes and winning source before running a separate seed (47) on the bracket and independent-load cases. Results live outside the agent's development history. Final definitions are public and locally accessible. This is a reproducible hold-out protocol rather than a secret test server. Two final cases give descriptive transfer results only.
+
+## Independent comparison (expanded held-out suite)
+
+Run `toporesearch compare` after research is finished. It always includes random, coordinate (numerical), energy-guided hybrid and procedural baselines. With `--research-run`, the accepted source and original evaluator hashes are verified before adding the frozen winner as a separate strategy. An old experiment from a different evaluator revision is intentionally rejected; reproduce it from the correct checkout or rerun development at the current revision.
+
+The expanded held-out suite includes the original bracket and independent-load cases plus a longer cantilever and wider independent-load domain, with five independent seeds (`47, 53, 67, 71, 83`) by default. These definitions are public, not a secret test server. Treat them as final evaluation cases, and do not feed their results to the development agent. The development suite is also available for controlled debugging.
+
+Two protocols answer different questions:
+
+- Equal proposals: each episode gets exactly B proposals, with invalid geometry still using a proposal but not charging a FEM solve.
+- Equal FEM calls: the episode stops at B charged solve attempts; a finite maximum proposal count prevents infinite retries. A numerical solve failure is charged; invalid geometry is not. A multi-load candidate is counted as one FEM evaluation (one assembled system with multiple right-hand sides). If the cap or timeout prevents reaching B calls, mark the episode incomplete and do not assign an aggregate fixed-budget score.
+
+The comparison records actual calls, proposals, feasible candidate count, completion, timing, individual compliance, normalized compliance and other physical diagnostics. An aggregate score is only available when all episodes in a strategy/mode have completed and found a feasible design. Partial best results remain inspectable but are not comparable as complete suite scores. No historical artifacts are overwritten, and the final comparison does not update the accepted algorithm.
+
+### Freeze and replay a comparison
+
+Use `--freeze-only` to capture a comparison's inputs without running FEM. For example, freeze a short check of the archived Phase 6 strategy on the public held-out suite:
+
+```sh
+toporesearch compare --freeze-only --suite heldout --mode fem --budget 2 \
+  --max-proposals 8 --seeds 47 --refinement 1 --audit-refinement 2 \
+  --strategy-file results/phase6-load-aware/run1/accepted.py --out runs/phase6-check-inputs
+toporesearch compare --manifest runs/phase6-check-inputs/config.json --out runs/phase6-check
+```
+
+`--strategy-file` takes trusted local Python from an explicitly selected archive. `--research-run` instead verifies the accepted strategy against the original research ledger. Keep `config.json` with its sibling `sources/` directory. The manifest binds case definitions, seeds, budgets, both refinement settings, evaluator and strategy hashes, and the recorded Python, NumPy, SciPy, OS and architecture identifiers. Replay checks these inputs before creating a fresh result directory. Its manifest checksum detects accidental edits and provides an identifier for the frozen inputs.
+
+With `--audit-refinement`, search and winner selection still use `--refinement`. Each saved winning mask is re-solved once, with a separate charge and time limit, and the suite score uses audited compliance. Per-episode rows retain search and audit compliance, counts and timings. If any episode fails to finish its search budget or produces no usable audit, the corresponding fixed-budget suite score is empty. `status.json` links the run state to its manifest. An interruption can be replayed into a new output directory.
+
+The expanded suite is a small illustrative generalization test rather than proof of statistical superiority. Equal call counts do not guarantee equal wall-clock cost. Report actual resource use and do not treat a missing score as zero.
+
+
+===== docs/agent_interface.md =====
+# Terminal coding-agent contract
+
+Use an executable wrapper for a trusted local editor. The command is passed as an argument vector. An example invocation is:
+
+```sh
+toporesearch research --agent coding --budget 5 --iterations 3 --fem-budget 60 \
+  --out runs/editor --agent-command /absolute/path/to/editor-wrapper
+```
+
+After the baseline, the wrapper receives a temporary working directory with the accepted design.py, human program.md and development history.json. Write the scientific rationale to hypothesis.md and edit design.py. The worker calls propose_design(request). Return a dictionary containing a binary mask and optional JSON-compatible params. Read domain, pads, target, step, seed, problem and best from the request. For best, a null value means there is no feasible observation yet. Otherwise score, mask, energy and params reproduce the current best. Routing stdout to a debugging stream in design.py would corrupt its JSON response. The CLI handles execution and decisions.
+
+The local scripted-editor integration test verifies modification, failure recording and rollback. The study uses the deterministic heuristic. No paid model or external LLM was run. For a live provider, the wrapper must capture its own usage and billing records.
+
+Only PATH, SYSTEMROOT, TMPDIR and LANG are copied into child environments, plus numeric-library settings. Temporary directories, deadlines, source fingerprints and process-group cleanup protect normal experiments from accidental interference. Code still has the operating-system user's filesystem and network permissions. Experiments assume trusted code. Untrusted editors need an externally isolated runner with read-only inputs, restricted networking, no credentials and memory/disk limits. An in-process FEM call made privately by a malicious strategy cannot be accounted for by this protocol.
+
+## Built-in OpenAI-compatible API editor
+
+`toporesearch api-editor` uses only the Python standard library (`urllib.request`) and works with any OpenAI-compatible `/chat/completions` endpoint (OpenAI, DeepSeek, OpenRouter, or local Ollama / vLLM).
+
+Configuration priority: CLI flags (`--base-url`, `--model`) > `LLM_BASE_URL` / `LLM_MODEL` > `OPENAI_BASE_URL` / `OPENAI_MODEL` > defaults (`https://api.openai.com/v1`, `gpt-4.1-mini`). API keys are read only from environment variables (`LLM_API_KEY`, `OPENAI_API_KEY`, or `--api-key-env NAME`) and are optional for `localhost` / `127.0.0.1` endpoints.
+
+```sh
+export LLM_API_KEY="sk-..."
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 --agent-env LLM_API_KEY \
+  --agent-command toporesearch api-editor --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+```
+
+For local Ollama (no API key needed):
+
+```sh
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 \
+  --agent-command toporesearch api-editor --base-url http://localhost:11434/v1 --model qwen2.5-coder:14b
+```
+
+## Built-in Codex CLI editor
+
+Install and authenticate the Codex CLI separately. Check that `codex exec --help` is available. From a fresh checkout with TopoResearch installed, run:
+
+```sh
+toporesearch research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
+  --seconds 900 --experiment-seconds 300 \
+  --agent-env HOME --agent-env CODEX_HOME \
+  --agent-command toporesearch codex-editor
+```
+
+If an API-key-based Codex setup requires an environment credential, explicitly add the **name**, e.g. `--agent-env CODEX_API_KEY`, before `--agent-command`. Never place a key in command arguments, configuration, or the repository. Only the editor gets explicitly forwarded environment values; the proposal worker does not. This does not isolate files or credentials accessible to the same OS user.
+
+The editor receives per-proposal development metrics and errors in `evidence.json` in addition to the prior source and aggregate history. It asks Codex to produce a new hypothesis and algorithm in the temporary workspace, with workspace-write sandbox mode and no approval escalation. The controller remains responsible for all physical evaluation and acceptance decisions. External editor failures are archived without copying potentially sensitive stderr into public artifacts.
+
+This adapter has a mocked command-contract regression test; a live authenticated Codex run is a separate verification milestone. It may incur provider usage. The environment and CLI version determine whether the sandbox and authentication work. No LLM is required by the default CPU workflow.
+
+
+===== docs/limitations.md =====
+# Scope and limitations
+
+## Physical and numerical limitations
+
+- Small-strain static isotropic linear elasticity only. No yielding, contact, buckling, fatigue, dynamics, multiphysics, or verified manufacturing and strength constraints. Stress P95 is a mesh-dependent diagnostic, not a failure criterion.
+- Face connectivity and complete end pads screen gross geometric failures, but do not certify manufacturability, wall thickness, CAD watertightness, or absence of artificial point contacts. Supports are idealized full-face clamps, not detailed fasteners.
+- Fixed-geometry re-evaluation of archived selections across 1, 0.5 and 1/3 mm grids showed substantial compliance changes and ranking sensitivity. Mesh convergence is not established on coarse development grids.
+- Conventional filtered SIMP is implemented and verified on small rectangular 3D domains (`toporesearch simp`). Short comparison budgets do not establish industrial optimizer superiority, and equal charged stiffness solves do not imply equal wall-clock cost.
+
+## Generalization and study limits
+
+- Development and held-out suites now span cantilever, holed-cantilever, simply-supported bridge (`SimplySupportedProblem`), and dual-ear mounting bracket (`MountingBracketProblem`) linear-elastic domains, cross-verified against `scikit-fem` P1 (`<= 4.45e-12` relative error) and Q1 hexahedra. Still, all benchmarks remain small coarse voxel grids (`< 500` cells) and do not constitute industrial structural validation against physical test data.
+- Phase 9 ablation (`results/phase9-ablation/README.md`) shows that `phase6`'s rectangular advantage comes overwhelmingly (~98%) from its physics-informed initialization, while BESO refinements drive gains on non-rectangular/holed domains; high-budget stagnation stems from `staleness` saturation generating duplicate proposals.
+- Phase 9 outer-loop controls (`results/phase9-outer-loop/README.md`) show that an LLM coding agent (`gpt-6.2-sol`) can synthesize transferable BC-generalizing algorithms (`llm_codex_run2`: `+7.18%` dev, 1st on both held-out bridges), yet single trajectories still exhibit seed variance on unseen dual-axis loading (`llm_codex_run1`) and incur `11.2×–22.7×` higher pairwise wall time (`603.1–643.6 s` vs. `28.4–54.0 s`; mean ratio `~15.6×`) and `145k–199k` token overhead than non-LLM genome search. Note also that the outer-loop study ran with local `--sandbox process` isolation rather than a container, and its biaxial held-out geometry is shared with Phase 9 ablation.
+
+## Execution and security
+
+- The default `--sandbox process` worker isolation (`python -I worker.py`) is a trusted-local boundary, not a hard security sandbox; it cannot block malicious code from accessing host resources readable by the OS user.
+- Optional container isolation (`--sandbox docker`, `Dockerfile.sandbox`, `toporesearch/sandbox.py`) enforces `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--user 65534:65534`, memory/CPU/PID caps, and mounts only `design.py` and `worker.py` read-only while failing closed if Docker is unavailable. Live container execution requires a running Docker daemon on the host (verified via fail-closed and command-hardening unit tests in environments without a running daemon).
+- POSIX process groups and timers are used; Windows is not a validated target.
+
+
+===== docs/technical_report.md =====
+# TopoResearch Technical Report: Autonomous Algorithm Discovery and Evaluation Pitfalls in Finite Element-Based Structural Design
+
+> **Final Project Technical Report** · Version `v2.1.0` · Based on CPU-based finite element analysis, independent `scikit-fem` cross-verification, and multi-stage controlled experiments across Phases 1–9
+
+![TopoResearch closed-loop autonomous algorithm discovery architecture](figures/architecture.png)
+
+---
+
+## Abstract
+
+Inspired by Karpathy's `autoresearch`, **TopoResearch** (formerly AutoMODSIM) investigates how large language model (LLM) coding agents can autonomously discover, evaluate, and refine physics-constrained structural optimization algorithms using closed-loop CPU-based finite element feedback, without model training. This report presents the empirical findings from the diagnosis and mitigation of coarse-mesh overfitting (Phases 3–4), multi-load development cases and budget-matched random controls (Phase 5), load-axis conditioning and cross-model verification (Phase 6), preregistered frozen-strategy transfer (Phase 7), strong non-LLM controls and independent `scikit-fem` cross-verification (Phase 8), and component ablation, generalization to non-cantilever boundary conditions, and budget-matched outer-loop comparisons between LLM and non-LLM algorithm discovery (Phase 9).
+
+The principal research findings are as follows:
+
+1. **Evaluator distortion dominated early failures (Phases 3–4):** On the 1.0 mm coarse mesh, autonomously discovered strategies achieved development improvements of 8.10%–10.38%, but all underperformed the original random heuristic in the 0.5 mm blind evaluation (`+0.52%` to `+0.80%`). Fine-mesh evaluation (`--refinement 2`) corrected the ranking reversal and removed systematic degradation on the uniaxial held-out case (Case A). However, because the development suite lacked multi-load cases, performance on the biaxial held-out case (Case B) still lagged behind the 100-solve SIMP reference (`-5.75%` versus `-11.60%`).
+2. **Multi-load development cases and load-axis conditioning addressed the single-/dual-load trade-off (Phases 5–6):** Adding `multi_load_dev` provided evidence against the hypothesis that gains resulted solely from additional solves (the 480-solve random control achieved only `1.7983`, whereas autonomous trajectories achieved `1.5958`–`1.7183` with 234–264 solves), while exposing a cross-sectional trade-off between uniaxial and biaxial bending. After explicitly exposing `load_axes` in `request["problem"]` and using the model-agnostic `exchange-editor`, only five revisions (174 FEM solves) were needed to arrive at a load-axis-aware prior combined with strain-energy-guided BESO. With 25 solves, `phase6-run1` outperformed the 100-solve SIMP reference on both Case A and Case B.
+3. **Preregistered transfer, strong non-LLM baselines, and near-machine-precision cross-solver agreement (Phases 7–8):** Under a budget of 24 FEM solves, `phase6-run1` exceeded the preregistered three-percentage-point margin in three of four Phase 7 configurations at both 0.5 mm and 0.333 mm mesh spacings. Phase 8 cross-verified the internal P1 solver against independent third-party `scikit-fem 12.0.2` P1/Q1 implementations (maximum P1 relative discrepancy: **`1.26 × 10⁻¹²`**). It ranked ahead of `reference_beso`, `general_simp`, `parametric_search`, and `hybrid` on four of five rectangular, L-bracket, and holed cantilever cases. On the biaxial rectangle, `general_simp` had a slight Q1 advantage (`+0.63%` compliance for Phase 6), consistent with Phase 7's `Within margin` classification.
+4. **Component ablation revealed distinct initialization- and feedback-dominated regimes and explained stagnation (Phase 9 Ablation):** Six variants × five benchmark configurations × 100 solves (a total of **3,000 ablation FEM solves**, with a maximum P1 relative discrepancy of **`4.45 × 10⁻¹²`**) showed that, on regular rectangular cantilevers, approximately 98% of the gain was attributable to the first-call load-aware prior (`ai_prior_only`). On L-brackets and holed domains, the prior alone was not competitive, and subsequent strain-energy-guided BESO iterations provided the principal gains (a `-41.8%` compliance change from Call 1 to Call 100 on the holed cantilever). High-budget stagnation was associated with saturation of `staleness`, resulting in `42–67` duplicate mask proposals.
+5. **Cross-boundary-condition overfitting and the peak–mean–cost trade-off in outer-loop discovery (Phase 9 Outer-Loop Controls):** Transferring the cantilever-tuned `phase6` directly to a slender simply supported bridge (`bridge_heldout_long`) increased compliance by **`+23.0%`** relative to `reference_beso`. On a non-cantilever development suite with a strictly matched budget of **144 development FEM solves**, the best LLM trajectory (`llm_codex_run2`) achieved a **`+7.18%`** development improvement (versus `+4.79%` for random genome search and `+2.30%` for evolutionary genome search) and ranked first under P1 evaluation on both unseen simply supported bridges. However, the average LLM development wall-clock time was **`~15.6×`** that of the non-LLM controls (`623.4 s` and `145k–199k` tokens versus `39.9 s` and `0` tokens), and individual trajectories showed substantial variability on the unseen biaxial mounting bracket (`llm_codex_run1` degraded by `+7.0%`). The current small-sample experiments **do not establish systematic superiority of LLMs over non-LLM search in average held-out performance**.
+
+![TopoResearch autonomous evolution curves and comparison of 3D von Mises stress fields](teaser.png)
+
+---
+
+## 1. Problem Definition and the Protected CPU-Based Finite Element Evaluator
+
+TopoResearch separates the problem into four distinct responsibilities (the core depends only on `numpy` and `scipy`, with optional `scikit-fem` for independent verification):
+
+1. **Protected physics layer (`toporesearch/problems.py`, `fem.py`, `cross_solver.py`):**
+   - Supports 2D/3D voxel design domains including regular rectangular cantilevers, L-brackets, holed cantilevers (`holed_cantilever_z`), simply supported bridges (`SimplySupportedProblem`), and dual-ear mounting brackets (`MountingBracketProblem`), with explicit `load_axes` and `bc_type` fields.
+   - Geometric feasibility checks require preservation of all support and loading pads (`pads`), a single face-connected solid component (4-connectivity in 2D and 6-connectivity in 3D), and a volume fraction satisfying $V / V_0 \le f_{\max}$. An invalid mask consumes one proposal allowance but does not count as a FEM solve.
+   - Finite element analysis uses a conforming Freudenthal simplex subdivision and P1 elements for small-strain isotropic linear elasticity, solved directly using `scipy.sparse.linalg.spsolve`. Independent `scikit-fem 12.0.2` P1 tetrahedra (`MeshTet`) and Q1 hexahedra (`MeshHex`) provide cross-verification.
+   - When `--refinement 2` is enabled, each design voxel is subdivided into $2^d$ subvoxels for analysis (0.5 mm spacing). Subvoxel strain energies are aggregated back onto the design grid as `cell_energy`, preserving the strategy interface.
+2. **Sole mutable strategy (`design.py`):**
+   - The isolated `worker.py` subprocess (default `--sandbox process`, optional `--sandbox docker` container isolation) invokes `propose_design(request)`, which receives `step`, `seed`, `domain`, `pads`, `target`, `problem` (including `load_axes` and `bc_type`), and the current best design `best` (including `score`, `mask`, `energy`, and `params`), and returns a binary design mask.
+3. **Outer-loop ratchet controller (`toporesearch/engine.py`, `manifest.py`):**
+   - Each revision is evaluated on every development `(case, seed)` pair under the same budget. Compliance is normalized against a reference, then averaged.
+   - A revision is retained (`keep`) and `accepted.py` is updated only when a feasible solution is obtained for every development case and the mean normalized score decreases strictly by more than $10^{-9}$; otherwise, the revision is rolled back (`discard`). Core files are checked against SHA-256 fingerprints before and after each round, and append-only run directories and `manifest.json` bind input and output hashes for provenance.
+4. **Held-out evaluation and baseline controls (`comparison.py`, `simp.py`, `baselines.py`, `outer_baselines.py`):**
+   - Inner-loop baselines include filtered SIMP (`simp`), `GeneralSIMP` for masked domains and multiple boundary conditions, Huang & Xie-style sensitivity-filtered BESO (`reference_beso`), derivative-free parameter search (`parametric_search`), and an energy-guided heuristic (`hybrid`).
+   - Outer-loop non-LLM controls perform budget-matched evolutionary search (`non_llm_evolution`) and deduplicated random search (`non_llm_random`) in an eight-dimensional boundary-condition-agnostic algorithm genome space.
+
+---
+
+## 2. Experimental Progression and Measured Results Across Phases 3–9
+
+### 2.1 Phase 3 → Phase 4: Diagnosing and Mitigating Coarse-Mesh Overfitting
+
+In [Phase 3](../results/phase3-replication/README.md), three independent Codex trajectories achieved development improvements of 8.10%–10.38% on the 1.0 mm coarse mesh, but all underperformed the original random heuristic on the 0.5 mm blind Case A (`+0.52%` to `+0.80%`).
+
+In [Phase 4](../results/phase4-fine-mesh/README.md), five frozen Phase 3 strategies were rescored at both 1.0 mm and 0.5 mm. The coarse mesh ranked `run2` (`1.2625`) ahead of `run3` (`1.2723`), whereas the 0.5 mm fine mesh reversed the ordering, ranking `run3` (`1.4244`) ahead of `run2` (`1.4399`), in agreement with the blind Case B ranking. Three Codex trajectories were subsequently rerun with `--refinement 2` (15 revisions each). Case A degradation disappeared in two runs (`phase4-run1`: `-0.00%`; `phase4-run2`: `-0.04%`). However, because the development suite contained only uniaxial cases, the best Case B improvement was limited to `-5.75%`, well behind the 100-solve `simp-100` reference (`-11.60%`).
+
+### 2.2 Phase 5: Multi-Load Development Suite and Budget-Matched Random Controls
+
+In [Phase 5](../results/phase5-multiload-dev/README.md), the asymmetric biaxial cantilever `multi_load_dev` `(8, 5, 4)` was added to `DEV`, and two controlled comparisons were introduced:
+- **Development-set budget control:** Running the original `random` heuristic continuously for 480 solves (80 per pair) reduced the mean normalized score to only **`1.798267`**. Three Codex trajectories reached **`1.595771`–`1.718329`** using only 234–264 solves.
+- **Increased-budget held-out control:** Increasing the `random` budget on Case B from 25 to 80 solves (`initial-80`) yielded only a **`-1.01%`** compliance change, providing evidence against the explanation that the improvement arose solely from more solves.
+
+At the same time, `phase5-run3` achieved `-11.06%` on Case B with 25 solves, essentially matching the 100-solve SIMP reference (`-11.08%`), but regressed by `+33.29%` on Case A. Code inspection revealed that Codex had autonomously devised a **hollow box-beam prior with transverse stiffening ribs** (`radius = max(|y|, |z|)`). Because the interface did not expose the loading direction, the strategy could not switch back to an I-beam cross-section on the uniaxial Case A.
+
+### 2.3 Phase 6: `load_axes` Conditioning and Cross-Model Verification
+
+In [Phase 6](../results/phase6-load-aware/README.md), `load_axes` was explicitly exposed in `Problem`, and three isolated subagent trajectories were executed sequentially through the model-agnostic `toporesearch exchange-editor` (five revisions and 174 FEM solves per trajectory). All three trajectories attained development scores of `1.5794`–`1.6016` (improvements of 16.28%–17.44%) and arrived at deterministic algorithms combining load-axis-aware analytical initialization, connectivity-preserving Dijkstra bridging, and strain-energy-guided BESO local swaps.
+
+### 2.4 Summary of Phase 3–6 A/B Held-Out Evaluations (0.5 mm, Seeds `47/53/67/71/83`)
+
+| Method | Phase characteristics | Solves/pair | Case A (uniaxial bending) | Case B (biaxial bending) | A vs initial-25 | B vs initial-25 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `initial-25` | Original random heuristic | 25 | `0.027439` (det.) | `0.024505 ± 0.000234` | +0.00% | +0.00% |
+| `initial-80` | Increased-budget random control | 80 | `0.027439` (det.) | `0.024257 ± 0.000149` | +0.00% | -1.01% |
+| `phase4-best` | 0.5 mm, no multi-load cases | 25 | `0.027464 ± 0.000051` | `0.023245 ± 0.000074` | +0.09% | -5.14% |
+| `phase5-run2` | 0.5 mm + multi-load, no `load_axes` | 25 | `0.030603 ± 0.000534` | `0.021926 ± 0.000107` | +11.53% | -10.53% |
+| `phase5-run3` | 0.5 mm + multi-load, no `load_axes` | 25 | `0.036572 ± 0.002784` | `0.021794 ± 0.000033` | +33.29% | -11.06% |
+| **`phase6-run1`** | **0.5 mm + `load_axes` (exchange agent)** | **25** | **`0.028014` (det.)** | **`0.021750` (det.)** | **+2.09%** | **-11.24%** |
+| **`phase6-run2`** | **0.5 mm + `load_axes` (exchange agent)** | **25** | **`0.027437` (det.)** | **`0.021894` (det.)** | **-0.01%** | **-10.66%** |
+| `phase6-run3` | 0.5 mm + `load_axes` (exchange agent) | 25 | `0.029941` (det.) | `0.021894` (det.) | +9.12% | -10.66% |
+| `simp-24` | Filtered SIMP (12 iterations) | 24 | `0.032841` (det.) | `0.021916` (det.) | +19.69% | -10.56% |
+| `simp-100` | Filtered SIMP (50 iterations) | 100 | `0.030685` (det.) | `0.021789` (det.) | +11.83% | -11.08% |
+
+### 2.5 Phase 7: Frozen-Strategy Transfer
+
+Phase 7 froze the strategy, baselines, budget, and interpretation rules before selecting the final dimensions. The rectangular beam measured `11 × 5 × 4`, and the L-bracket measured `10 × 6 × 3`; each was tested under uniaxial z loading and biaxial y/z loading. Each method searched on a 1 mm mesh under a budget of 24 FEM solves, after which the same winning mask was reevaluated at two finer mesh spacings. All 14 episodes completed, accounting for 336 search solves and 28 audit solves. [Experimental protocol](../results/phase7-transfer/protocol.md) · [Per-episode data](../results/phase7-transfer/summary.json)
+
+| Configuration | Budget-matched control | Compliance reduction (0.5 mm) | Compliance reduction (approx. 0.333 mm) |
+| --- | --- | ---: | ---: |
+| Rectangular beam, uniaxial | SIMP-24 | 11.51% | 13.40% |
+| Rectangular beam, biaxial | SIMP-24 | 0.75% | 0.13% |
+| L-bracket, uniaxial | Hybrid-24 | 12.54% | 13.73% |
+| L-bracket, biaxial | Hybrid-24 | 25.26% | 25.79% |
+
+### 2.6 Phase 8: Strong Non-LLM Controls, Independent `scikit-fem` Cross-Verification, and Provenance-Checked Profiling
+
+![Phase 8 budget-matched baseline comparison with 24 FEM solves](figures/phase8_baselines.png)
+
+[Phase 8](../results/phase8-controls/README.md) (provenance-hardened run `run_20261201T231441Z_dd9e6db3`) introduced three strong non-LLM baselines: Huang & Xie-style sensitivity-filtered `reference_beso`, derivative-free `parametric_search` over the same parameter space, and `general_simp` for non-rectangular and holed domains. It also introduced a new holed benchmark, `holed_cantilever_z` (`11×6×3` with a central through-hole), and independently reevaluated all 25 winning masks using P1 tetrahedra and Q1 hexahedra in the third-party open-source library `scikit-fem 12.0.2`:
+
+1. **Independent solver accuracy verification:** Across 25 winning masks, the maximum relative compliance discrepancy between `scikit-fem` P1 and the internal `fem.py` implementation was **`1.26 × 10⁻¹²`** (near machine precision), providing strong evidence against systematic numerical errors in internal stiffness assembly or traction integration for the tested cases.
+2. **Strong non-LLM controls and cross-element consistency (24 FEM solves, 0.5 mm):** On `rectangle_z`, `bracket_z`, `bracket_yz`, and `holed_cantilever_z`, `phase6` ranked first under both P1 tetrahedral and independent Q1 hexahedral evaluation (outperforming `reference_beso` by 3.7%–20.6% under P1 and 4.2%–24.6% under Q1, and outperforming budget-matched `general_simp`). On `rectangle_yz`, P1 slightly favored `phase6` (`-0.54%`), whereas Q1 slightly favored `general_simp` (`+0.63%` for Phase 6), independently corroborating the Phase 7 `Within margin` classification.
+3. **Provenance-checked profiling and matched wall-clock budgets without an iteration cap (5.0 s in-process):** Step-level timings bound to `manifest.json` indicated that the residual difference between subprocess-isolated and in-process total runtimes accounted for **`93.1%–95.2%`** of subprocess time (`phase6` itself spent only **`0.019 s`** in 24 in-process `propose_design` calls). Under the matched 5.0 s in-process budget with the artificial `general_simp` iteration cap removed, `phase6` plateaued after the **5th** solve on `rectangle_z` (314 total solves) and the **21st** solve on `bracket_z` (670 total solves). In contrast, `reference_beso` (645 solves on `bracket_z`, with improvement still occurring at Call 406) and `general_simp` (724 solves / 362 iterations) continued refining their solutions, narrowing the `bracket_z` gap to `0.6%`.
+
+### 2.7 Phase 9: Component Ablation, Parameter Sensitivity, and Generalization to Non-Cantilever Boundary Conditions
+
+![Phase 9 component ablation and diagnosis of high-budget stagnation](figures/ablation_regime_split.png)
+
+In the [Phase 9 ablation study](../results/phase9-ablation/README.md) (`run_20261201T214202Z_4f580a77`), `phase6` was decomposed into six independent variants: `random`, `ai_prior_only`, `reference_beso`, `ai_prior_plus_ref_beso`, `phase6_iso_no_sym`, and `full_phase6`. Each variant ran for 100 FEM solves on five benchmark configurations (a total of **3,000 ablation FEM solves**, with a maximum `scikit-fem` P1 relative discrepancy of **`4.45 × 10⁻¹²`** across all audited masks):
+
+1. **A clear distinction between prior-dominated and feedback-dominated regimes:**
+   - On **regular rectangular cantilevers** (`rectangle_z`, `rectangle_yz`), `ai_prior_only` achieved `0.028895` and `0.024469`, respectively, on the very first solve, accounting for approximately **98%** of the final advantage of `full_phase6`. At Call 1, it already outperformed `reference_beso` after 100 solves (`0.030081`, `0.026366`).
+   - On **non-rectangular and holed domains** (`bracket_z`, `bracket_yz`, `holed_cantilever_z`), `ai_prior_only` performed poorly in isolation (Call 100: `0.098837`, `0.071785`, `0.082798`). Instead, strain-energy-guided BESO refinements (`ai_prior_plus_ref_beso` → `phase6_iso_no_sym` → `full_phase6`) accounted for the principal reductions. For example, on `holed_cantilever_z`, compliance fell from `0.108463` at Call 1 to `0.063857` at Call 24 and `0.063073` at Call 100 (`-41.8%`).
+2. **Diagnosis of high-budget stagnation:** Across 100 solves on `rectangle_z`, `bracket_z`, and `bracket_yz`, `full_phase6` explored only `33–58` unique masks (`42–67` duplicate proposals). Saturation of the `staleness` counter and decay of `swap_frac` to `0.008` trapped the search in repeated local masks.
+3. **`reference_beso` parameter sensitivity and non-cantilever boundary conditions:** In a $3 \times 3$ grid scan over filter radius and swap fraction, even the best `reference_beso` configuration (`r=1.2`) slightly trailed `full_phase6` at 24 solves (`0.030059` versus `0.028755`; `0.067073` versus `0.065736`). After extending `fem.py`, `cross_solver.py`, and `GeneralSIMP` to simply supported bridges (`simply_supported`) and dual-ear mounting brackets (`mounting_bracket`), P1 cross-solver discrepancies remained **`<= 7.48 × 10⁻¹³`**.
+
+### 2.8 Phase 9: Budget-Matched Outer-Loop Controls (LLM vs. Non-LLM Algorithm Discovery)
+
+![Phase 9 outer-loop algorithm discovery: peak potential, average generalization, and cost trade-offs](figures/outer_loop_tradeoff.png)
+
+In the [Phase 9 outer-loop control study](../results/phase9-outer-loop/README.md) (`run_20261201T214911Z_60814f77`), three families of outer-loop search methods started from the identical algorithm `reference_beso` (`score = 1.0000`). They operated on a non-cantilever development suite (`bridge_dev`, `mount_dev`) under a strictly matched budget of **144 development FEM solves** (six rounds × four episodes × six solves). Two independent trajectories were run per family. Their frozen winners were assessed on three held-out non-cantilever cases (`bridge_heldout_long`, `bridge_heldout_deep`, `mount_heldout_biaxial`) using 24 search solves and 0.5 mm audit evaluations (maximum `scikit-fem` P1 discrepancy across all 27 held-out evaluations: **`7.48 × 10⁻¹³`**):
+
+| Discovery family / baseline | Development improvement (best / mean) | Mean development wall-clock time (tokens) | `bridge_long` P1 (best / mean) | `bridge_deep` P1 (best / mean) | `mount_biaxial` P1 (best / mean) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `reference_beso` *(starting point)* | 0.00% | — | 0.003906 | 0.002193 | 0.043263 |
+| `general_simp` *(classical baseline)* | — | — | 0.004069 (`+4.2%`) | 0.002188 (`-0.2%`) | 0.043156 (`-0.2%`) |
+| `phase6` *(cantilever prior transfer)* | — | — | 0.004803 (**`+23.0%`**) | 0.002095 (`-4.5%`) | **0.040630** (`-6.1%`) |
+| **`LLM Codex (gpt-6.2-sol)`** | **+7.18%** / **+5.90%** | 623.4 s (`172k` tok) | **0.003842** / 0.003930 (`+0.6%`) | **0.002092** / 0.002121 (`-3.3%`) | 0.042685 / 0.044486 (`+2.8%`) |
+| `Non-LLM Random Genome` | +4.79% / +4.77% | **31.8 s** (`0` tok) | 0.003910 / 0.004040 (`+3.4%`) | 0.002107 / **0.002114** (`-3.6%`) | 0.042407 / 0.047149 (`+9.0%`) |
+| `Non-LLM Evolution Genome` | +2.30% / +1.15% | 48.0 s (`0` tok) | 0.003906 / **0.003925** (`+0.5%`) | 0.002117 / 0.002155 (`-1.7%`) | 0.043263 / **0.043771** (`+1.2%`) |
+
+The central scientific insights are:
+
+1. **Prior overfitting risk:** Transferring the cantilever-tuned `phase6` to the slender simply supported bridge `bridge_heldout_long` caused substantial degradation (**`+23.0%`** compliance), because the root-taper assumption was misaligned with the midspan bending-moment distribution.
+2. **Peak capability coexists with trajectory-level variability:** After rerunning the outer loop on non-cantilever development cases, `llm_codex_run2` autonomously synthesized mechanical priors and operators conditioned on `bc_type` (`+7.18%` development improvement and first place on both unseen simply supported bridges under P1 evaluation). However, `llm_codex_run1` regressed by `+7.0%` on the unseen biaxial mounting bracket (`0.046286` versus `0.043263`), while `non_llm_random_run2` outperformed both Codex trajectories on this case (`0.042407`).
+3. **Trade-off between cost and average reliability:** LLM outer-loop exploration took **`15.6×`** longer on average than non-LLM genome search (pairwise range: `11.2×–22.7×`, with `145k–199k` tokens consumed). Based on the mean performance of two trajectories per family, the current small-sample experiments **do not justify claiming superior average held-out generalization for LLMs over non-LLM methods**.
+
+---
+
+## 3. Mechanical Interpretation
+
+The progression across Phases 1–9 illustrates **how the fidelity of the physical model and the applicability of structural priors influence the success or failure of autonomous algorithm discovery**:
+
+- **Mesh resolution determines the fidelity of the optimization objective:** Shear locking and diagonal-connectivity artifacts in coarse 1.0 mm P1 discretizations may encourage the agent to overfit numerical mesh errors. Refinement to 0.5 mm improved alignment between strain-energy feedback and fine-mesh compliance, while agreement with independent `scikit-fem` P1 remained near machine precision (`<= 4.45 × 10⁻¹²`).
+- **Loading directions and boundary conditions determine appropriate structural topology:** Under uniaxial bending (`load_axes = [1]`), an efficient cross-section concentrates material in the outer flanges and shear-carrying web (an I-beam). Under biaxial bending (`load_axes = [1, 2]`), the cross-section must increase both $I_y$ and $I_z$ (a hollow thin-walled box beam). For a simply supported bridge (`simply_supported`), bending is dominated by the midspan moment rather than the fixed-root moment, so a cantilever-specific prior can fail substantially.
+- **Initialization improves sample efficiency, whereas feedback-driven optimization determines performance on complex domains:** On regular domains, an appropriate analytical geometric prior can close approximately 98% of the stiffness gap at Call 1. On domains with holes, corners, or atypical loading, accurate strain-energy feedback (such as BESO) is needed, together with safeguards against stagnation caused by overly rapid decay of the swap step size and repeated proposals.
+
+---
+
+## 4. Limitations and Safety Boundaries
+
+This report concerns **research benchmarks on small linear-elastic voxel structural domains** only. It does not constitute industrial finite element validation or engineering safety certification (see [limitations.md](limitations.md) for details):
+
+1. **Simplified physical model:** The objective is compliance minimization under small-strain, static, isotropic linear elasticity. Yielding, contact, buckling, fatigue, dynamics, and manufacturing constraints (minimum wall thickness, overhang angle, CAD watertightness, etc.) are not considered. The 95th-percentile stress (P95) is a mesh-dependent diagnostic, not a failure criterion.
+2. **Geometric scale and sample-size limitations:** Although the benchmarks cover cantilevers, L-brackets, holed cantilevers, simply supported bridges, and dual-ear mounting brackets, all remain small coarse voxel grids (`< 500` cells). Phase 9 outer-loop controls contain only two trajectories per family and are intended to reveal peak potential, overfitting risks, and cost trade-offs rather than establish statistical significance from a large sample.
+3. **Execution and security isolation:** The default `--sandbox process` (`python -I worker.py`) mode is intended only for trusted local experiments and mitigates accidental interference. For `design.py` generated by untrusted models, explicitly enable `--sandbox docker` (based on [Dockerfile.sandbox](../Dockerfile.sandbox), enforcing `--network=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, non-root execution, and fail-closed behavior when Docker is unavailable).
+
+END OF PROJECT DOCUMENTATION
+
+Task T1 - make the proposal protocol robust to stdout from design.py
+
+Background: the controller evaluates each proposal by running design.py in a worker
+process and reading the proposal JSON that the worker writes to stdout.
+
+Problem: if design.py writes anything to stdout (debug prints, progress output), that
+output is interleaved with the proposal JSON and the controller records the proposal as
+a failed candidate.
+
+What to do: make the proposal protocol robust so that arbitrary stdout produced by
+design.py cannot corrupt the proposal that the controller reads. Keep the controller's
+external behaviour unchanged: worker.py must still read the request JSON from stdin and
+emit the proposal JSON on stdout, the docker sandbox command must keep working, and
+budget accounting (one charged FEM call per valid proposal, none for invalid geometry)
+must not change. Add regression tests under tests/ that cover the new behaviour.
+
+
+HOW TO RUN THINGS (the environment is already installed; do not create another one):
+  python: /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python
+  tests:  cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-f871427b && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-f871427b PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m pytest -q tests
+  cli:    cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-f871427b && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-f871427b PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m toporesearch.cli <args>
+
+RULES
+- Do not commit, do not create or switch branches, do not touch files under results/.
+- Leave your changes in the working tree.
+- Add tests for your change under tests/.
+- Do not use the network.
+- When you are done, reply with: (1) what you changed and why, (2) the files you
+  modified or created, (3) the exact commands you ran and their outcomes.

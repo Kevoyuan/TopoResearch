@@ -1,0 +1,43 @@
+{
+  "batch": "t2-batch2",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t2-batch2-y3xq8_9z",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "P84d903",
+    "P33ac6e",
+    "Pb0571e"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "P84d903",
+      "correctness": 22,
+      "minimality": 23,
+      "tests": 22,
+      "contract": 20,
+      "total": 87,
+      "note": "Feasible, deterministic, unittest-based tests; lacks a volume-cap guard if pad bridging overshoots, and moves greedy to the front of the discard order, which may disturb existing rotation expectations."
+    },
+    {
+      "id": "P33ac6e",
+      "correctness": 22,
+      "minimality": 22,
+      "tests": 21,
+      "contract": 21,
+      "total": 86,
+      "note": "Heap growth is exact, deterministic and loudly validates inputs; two-element params deviate from the three-parameter convention, and pytest-only tests assume metrics['fraction'] and a pytest runner."
+    },
+    {
+      "id": "Pb0571e",
+      "correctness": 21,
+      "minimality": 18,
+      "tests": 22,
+      "contract": 20,
+      "total": 81,
+      "note": "Strongest guards and test breadth, but a large diff with duplicated validation rules and unrequested swap refinement; steps can repeat if energy is absent, and two-element params break convention."
+    }
+  ]
+}

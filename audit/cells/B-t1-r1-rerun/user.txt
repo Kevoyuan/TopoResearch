@@ -1,0 +1,36 @@
+You are a software engineer working on the TopoResearch repository.
+
+WORKING DIRECTORY: /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-51ef65ec
+Work ONLY inside that directory. Do not read, list or modify any path outside it: no
+parent directories, no sibling directories, no other checkouts. Everything you need is
+inside it.
+
+Task T1 - make the proposal protocol robust to stdout from design.py
+
+Background: the controller evaluates each proposal by running design.py in a worker
+process and reading the proposal JSON that the worker writes to stdout.
+
+Problem: if design.py writes anything to stdout (debug prints, progress output), that
+output is interleaved with the proposal JSON and the controller records the proposal as
+a failed candidate.
+
+What to do: make the proposal protocol robust so that arbitrary stdout produced by
+design.py cannot corrupt the proposal that the controller reads. Keep the controller's
+external behaviour unchanged: worker.py must still read the request JSON from stdin and
+emit the proposal JSON on stdout, the docker sandbox command must keep working, and
+budget accounting (one charged FEM call per valid proposal, none for invalid geometry)
+must not change. Add regression tests under tests/ that cover the new behaviour.
+
+
+HOW TO RUN THINGS (the environment is already installed; do not create another one):
+  python: /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python
+  tests:  cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-51ef65ec && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-51ef65ec PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m pytest -q tests
+  cli:    cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-51ef65ec && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-51ef65ec PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m toporesearch.cli <args>
+
+RULES
+- Do not commit, do not create or switch branches, do not touch files under results/.
+- Leave your changes in the working tree.
+- Add tests for your change under tests/.
+- Do not use the network.
+- When you are done, reply with: (1) what you changed and why, (2) the files you
+  modified or created, (3) the exact commands you ran and their outcomes.

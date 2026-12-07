@@ -1,0 +1,2 @@
+TopoResearch: a CPU research framework for autonomous topology-optimization algorithm discovery (numpy + scipy).
+The package lives in toporesearch/, its tests in tests/. Run the test suite with pytest. Read the code you need.

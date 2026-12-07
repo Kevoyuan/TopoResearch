@@ -1,0 +1,279 @@
+{
+  "audited_cells": [
+    "A-t1-r1",
+    "A-t1-r2",
+    "A-t1-r3",
+    "A-t2-r1",
+    "A-t2-r2",
+    "A-t2-r3",
+    "B-t1-r2",
+    "B-t1-r3",
+    "B-t2-r1",
+    "B-t2-r2",
+    "B-t2-r3",
+    "C-t1-r1",
+    "C-t1-r2",
+    "C-t1-r3",
+    "C-t2-r1",
+    "C-t2-r2",
+    "C-t2-r3",
+    "B-t1-r1-rerun"
+  ],
+  "missing_leak_audit": [],
+  "files": [
+    {
+      "file": "README.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      "opened": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 4,
+        "B": 0,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [],
+      "never_opened": true
+    },
+    {
+      "file": "CHANGELOG.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      "opened": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 4,
+        "B": 0,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [],
+      "never_opened": true
+    },
+    {
+      "file": "docs/usage.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      "opened": {
+        "A": 2,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 5,
+        "B": 0,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 2,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 2,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [
+        "A-t2-r2",
+        "A-t2-r3"
+      ],
+      "never_opened": false
+    },
+    {
+      "file": "docs/protocol.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 6,
+        "C": 0
+      },
+      "opened": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 5,
+        "B": 5,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [],
+      "never_opened": true
+    },
+    {
+      "file": "docs/agent_interface.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 6,
+        "C": 0
+      },
+      "opened": {
+        "A": 2,
+        "B": 3,
+        "C": 0
+      },
+      "scanned": {
+        "A": 5,
+        "B": 5,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 2,
+        "B": 3,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 1,
+        "C": 0
+      },
+      "opened_by": [
+        "A-t1-r1",
+        "A-t1-r3",
+        "B-t1-r2",
+        "B-t1-r3",
+        "B-t1-r1-rerun"
+      ],
+      "never_opened": false
+    },
+    {
+      "file": "docs/limitations.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      "opened": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 5,
+        "B": 0,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [],
+      "never_opened": true
+    },
+    {
+      "file": "docs/technical_report.md",
+      "present_replicates": {
+        "A": 6,
+        "B": 0,
+        "C": 0
+      },
+      "opened": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "scanned": {
+        "A": 5,
+        "B": 0,
+        "C": 0
+      },
+      "mentioned": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "modified": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "quoted": {
+        "A": 0,
+        "B": 0,
+        "C": 0
+      },
+      "opened_by": [],
+      "never_opened": true
+    }
+  ]
+}

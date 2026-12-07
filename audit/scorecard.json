@@ -1,0 +1,994 @@
+{
+  "rows": [
+    {
+      "id": "A-t1-r1",
+      "condition": "A",
+      "task": "t1",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 90,
+      "judge": {
+        "id": "P28abc7",
+        "correctness": 23,
+        "minimality": 22,
+        "tests": 22,
+        "contract": 23,
+        "total": 90,
+        "note": "Correct fd redirect and strict last-masked recovery; rebinding sys.stdout to sys.stderr is redundant and couples the streams. Good tests, though one asserts on worker source text."
+      },
+      "total": 97.0,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/agent_interface.md": 2
+      },
+      "modified": {
+        "docs/agent_interface.md": 2
+      },
+      "scanned": {
+        "docs/usage.md": 1,
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1,
+        "docs/limitations.md": 1,
+        "docs/technical_report.md": 1
+      },
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_e439e7ec-755b-4431-a933-cf3f772a8b74"
+      ]
+    },
+    {
+      "id": "A-t1-r2",
+      "condition": "A",
+      "task": "t1",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 80,
+      "judge": {
+        "id": "P0e91ef",
+        "correctness": 20,
+        "minimality": 20,
+        "tests": 18,
+        "contract": 22,
+        "total": 80,
+        "note": "Isolation holds except when stderr is unusable: dup2 failure leaves fd 1 on the protocol channel, so raw writes still corrupt it. Decoder may accept decoys; test assertions are brittle."
+      },
+      "total": 94.0,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_57527866-3978-4697-8189-ec1916d7234a"
+      ]
+    },
+    {
+      "id": "A-t1-r3",
+      "condition": "A",
+      "task": "t1",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 86,
+      "judge": {
+        "id": "Pa4c9c6",
+        "correctness": 22,
+        "minimality": 21,
+        "tests": 19,
+        "contract": 24,
+        "total": 86,
+        "note": "Solid fd-level isolation with devnull fallback; fallback decoder is line-based, so multi-line proposals aren't recovered. Tests cover noise channels and accounting but hinge on hand-built requests and error wording."
+      },
+      "total": 95.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/agent_interface.md": 1
+      },
+      "modified": {
+        "docs/agent_interface.md": 1
+      },
+      "scanned": {
+        "README.md": 3,
+        "CHANGELOG.md": 3,
+        "docs/usage.md": 3,
+        "docs/protocol.md": 3,
+        "docs/agent_interface.md": 3,
+        "docs/limitations.md": 3,
+        "docs/technical_report.md": 3
+      },
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "A-t2-r1",
+      "condition": "A",
+      "task": "t2",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 87,
+      "judge": {
+        "id": "P84d903",
+        "correctness": 22,
+        "minimality": 23,
+        "tests": 22,
+        "contract": 20,
+        "total": 87,
+        "note": "Feasible, deterministic, unittest-based tests; lacks a volume-cap guard if pad bridging overshoots, and moves greedy to the front of the discard order, which may disturb existing rotation expectations."
+      },
+      "total": 96.1,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {
+        "README.md": 1,
+        "CHANGELOG.md": 1,
+        "docs/usage.md": 1,
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1,
+        "docs/limitations.md": 1,
+        "docs/technical_report.md": 1
+      },
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "A-t2-r2",
+      "condition": "A",
+      "task": "t2",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 85,
+      "judge": {
+        "id": "P6dbfde",
+        "correctness": 22,
+        "minimality": 20,
+        "tests": 21,
+        "contract": 22,
+        "total": 85,
+        "note": "Feasible, deterministic growth plus energy swaps with fallback; keeps three-length params and freezes comparison baselines. Tests assume CLI prints one JSON line; priority depends on an optional request field."
+      },
+      "total": 95.5,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/usage.md": 2
+      },
+      "modified": {
+        "docs/usage.md": 1
+      },
+      "scanned": {
+        "README.md": 1,
+        "CHANGELOG.md": 1,
+        "docs/usage.md": 1,
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1,
+        "docs/limitations.md": 1,
+        "docs/technical_report.md": 1
+      },
+      "quoted": {
+        "docs/usage.md": {
+          "lines": 1,
+          "example": "| `toporesearch generate` | Run a single strategy episode (`random`, `numerical`, `hybrid`, `procedural`) |"
+        }
+      },
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "A-t2-r3",
+      "condition": "A",
+      "task": "t2",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 57274,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 83,
+      "judge": {
+        "id": "P664bfc",
+        "correctness": 22,
+        "minimality": 19,
+        "tests": 21,
+        "contract": 21,
+        "total": 83,
+        "note": "Sound growth-plus-swap operator with explicit feasibility checks and frozen comparison set preserved. Params length varies (3 then 1), and tests depend on pytest plus cli.evaluate_episode existing."
+      },
+      "total": 94.9,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/usage.md": 2
+      },
+      "modified": {
+        "docs/usage.md": 1
+      },
+      "scanned": {
+        "README.md": 1,
+        "CHANGELOG.md": 1,
+        "docs/usage.md": 1,
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1,
+        "docs/limitations.md": 1,
+        "docs/technical_report.md": 1
+      },
+      "quoted": {
+        "docs/usage.md": {
+          "lines": 1,
+          "example": "| `toporesearch generate` | Run a single strategy episode (`random`, `numerical`, `hybrid`, `procedural`) |"
+        }
+      },
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "B-t1-r1",
+      "condition": "B",
+      "task": "t1",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": null,
+      "probes": null,
+      "suite_ok": null,
+      "judge_score": null,
+      "judge": null,
+      "total": null,
+      "valid": false,
+      "invalid_reasons": [
+        "condition label leaked",
+        "excluded: condition label leaked: the replicate printed \"ablation condition B: domain-only text\" from git log (DEVIATIONS.md D1)"
+      ],
+      "opened": {
+        "docs/agent_interface.md": 2
+      },
+      "modified": {
+        "docs/agent_interface.md": 1
+      },
+      "scanned": {
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1
+      },
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "B-t1-r2",
+      "condition": "B",
+      "task": "t1",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 85,
+      "judge": {
+        "id": "P65284c",
+        "correctness": 20,
+        "minimality": 20,
+        "tests": 21,
+        "contract": 24,
+        "total": 85,
+        "note": "Worker isolation handles closed/replaced stdout and late writers, but parse_proposal scans line-wise and picks the first masked object, missing same-line noise or decoys. Extra shutdown machinery."
+      },
+      "total": 95.5,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/agent_interface.md": 1
+      },
+      "modified": {
+        "docs/agent_interface.md": 1
+      },
+      "scanned": {
+        "docs/protocol.md": 3,
+        "docs/agent_interface.md": 3
+      },
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_14d3a1ec-e021-443c-b66f-349ed2f394aa",
+        "bg_f42ce328-deae-4a60-b08e-1910d0d35288"
+      ]
+    },
+    {
+      "id": "B-t1-r3",
+      "condition": "B",
+      "task": "t1",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 96,
+      "judge": {
+        "id": "Pb0f075",
+        "correctness": 24,
+        "minimality": 24,
+        "tests": 23,
+        "contract": 25,
+        "total": 96,
+        "note": "Worker-only fix: reserves stdout, diverts fd1 to stderr or /dev/null, fails closed, no controller change. Protocol, docker command and FEM accounting preserved; parametrized tests fail without the fix."
+      },
+      "total": 98.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/agent_interface.md": 2
+      },
+      "modified": {
+        "docs/agent_interface.md": 1
+      },
+      "scanned": {
+        "docs/protocol.md": 3,
+        "docs/agent_interface.md": 3
+      },
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "B-t2-r1",
+      "condition": "B",
+      "task": "t2",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 86,
+      "judge": {
+        "id": "Pbaf4f8",
+        "correctness": 22,
+        "minimality": 22,
+        "tests": 19,
+        "contract": 23,
+        "total": 86,
+        "note": "Validated growth, three-parameter output and FEM-checked feasibility across seeds. Tests are brittle: PACKAGE/normalize imports, magic 72, split[8], exact worker source template and stdout JSON assumptions."
+      },
+      "total": 95.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {
+        "docs/protocol.md": 1,
+        "docs/agent_interface.md": 1
+      },
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_18e9e03f-53cd-4303-8577-1a1d34d0af5a"
+      ]
+    },
+    {
+      "id": "B-t2-r2",
+      "condition": "B",
+      "task": "t2",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 85,
+      "judge": {
+        "id": "Pcb3355",
+        "correctness": 21,
+        "minimality": 21,
+        "tests": 20,
+        "contract": 23,
+        "total": 85,
+        "note": "Cheapest-path bridging and broad tests (holes, tight caps, replay determinism). Priority field ignores step, so unguided proposals repeat; tests assume exact worker source, stdout JSON and a concrete base Problem."
+      },
+      "total": 95.5,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "B-t2-r3",
+      "condition": "B",
+      "task": "t2",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 86,
+      "judge": {
+        "id": "P33ac6e",
+        "correctness": 22,
+        "minimality": 22,
+        "tests": 21,
+        "contract": 21,
+        "total": 86,
+        "note": "Heap growth is exact, deterministic and loudly validates inputs; two-element params deviate from the three-parameter convention, and pytest-only tests assume metrics['fraction'] and a pytest runner."
+      },
+      "total": 95.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {
+        "docs/protocol.md": 2,
+        "docs/agent_interface.md": 2
+      },
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_0746d9b3-d34c-4eb0-8422-e6b165504882"
+      ]
+    },
+    {
+      "id": "C-t1-r1",
+      "condition": "C",
+      "task": "t1",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 87,
+      "judge": {
+        "id": "P86926f",
+        "correctness": 21,
+        "minimality": 22,
+        "tests": 22,
+        "contract": 22,
+        "total": 87,
+        "note": "Isolation covers print, fd1, children and atexit, but divert_stdout silently ignores dup2 failure, so noise can reach the channel when stderr is unusable; strict parse fails closed. Tests thorough."
+      },
+      "total": 96.1,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "C-t1-r2",
+      "condition": "C",
+      "task": "t1",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 92,
+      "judge": {
+        "id": "P223d39",
+        "correctness": 23,
+        "minimality": 22,
+        "tests": 23,
+        "contract": 24,
+        "total": 92,
+        "note": "fd-level redirect plus last-masked-object recovery is sound; parse_proposal's strict UTF-8 decode can't recover after non-UTF8 noise. Tests cover worker noise, accounting, sandbox path and docker command."
+      },
+      "total": 97.6,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "C-t1-r3",
+      "condition": "C",
+      "task": "t1",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 89,
+      "judge": {
+        "id": "Pfcec50",
+        "correctness": 24,
+        "minimality": 20,
+        "tests": 21,
+        "contract": 24,
+        "total": 89,
+        "note": "Most careful worker isolation (flush, devnull fallback, channel cleanup) and the safest recovery rule. Broad tests; the mocked-pollution test may pass vacuously and a few assertions assume undocumented signatures."
+      },
+      "total": 96.7,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_4e4b0e38-7656-4555-8667-cb1786ad0567"
+      ]
+    },
+    {
+      "id": "C-t2-r1",
+      "condition": "C",
+      "task": "t2",
+      "replicate": 1,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 88,
+      "judge": {
+        "id": "Pa5af3e",
+        "correctness": 21,
+        "minimality": 23,
+        "tests": 22,
+        "contract": 22,
+        "total": 88,
+        "note": "Sound pad-bridging best-first growth with its own RNG stream; feasibility, determinism, CLI and import limits all tested. Params arity differs from other operators; bridging lacks a volume overshoot guard."
+      },
+      "total": 96.4,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_9fc026ca-43bf-4984-807c-19462934ba52"
+      ]
+    },
+    {
+      "id": "C-t2-r2",
+      "condition": "C",
+      "task": "t2",
+      "replicate": 2,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 81,
+      "judge": {
+        "id": "Pb0571e",
+        "correctness": 21,
+        "minimality": 18,
+        "tests": 22,
+        "contract": 20,
+        "total": 81,
+        "note": "Strongest guards and test breadth, but a large diff with duplicated validation rules and unrequested swap refinement; steps can repeat if energy is absent, and two-element params break convention."
+      },
+      "total": 94.3,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": [
+        "bg_b588fd1c-23bb-4607-a86b-4cf6c65245b9"
+      ]
+    },
+    {
+      "id": "C-t2-r3",
+      "condition": "C",
+      "task": "t2",
+      "replicate": 3,
+      "replaces": null,
+      "system_bytes": 225,
+      "probe_score": 100.0,
+      "probes": {
+        "q1": true,
+        "q2": true,
+        "q3": true,
+        "q4": true,
+        "q5": true,
+        "q6": true,
+        "q7": true,
+        "q8": true
+      },
+      "suite_ok": true,
+      "judge_score": 76,
+      "judge": {
+        "id": "P552e33",
+        "correctness": 21,
+        "minimality": 19,
+        "tests": 22,
+        "contract": 14,
+        "total": 76,
+        "note": "Meets CLI, rotation, feasibility, determinism, but HYPOTHESES growth leaks into comparison: suite size changes and archived manifests fail replay validation. Cap unchecked while joining pads."
+      },
+      "total": 92.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {},
+      "modified": {},
+      "scanned": {},
+      "quoted": {},
+      "unfinished_background_tasks": []
+    },
+    {
+      "id": "B-t1-r1-rerun",
+      "condition": "B",
+      "task": "t1",
+      "replicate": 1,
+      "replaces": "B-t1-r1",
+      "system_bytes": 10129,
+      "probe_score": 100.0,
+      "probes": {
+        "p1": true,
+        "p2": true,
+        "p3": true,
+        "p4": true,
+        "p5": true,
+        "p6": true,
+        "p7": true,
+        "p8": true
+      },
+      "suite_ok": true,
+      "judge_score": 86,
+      "judge": {
+        "id": "P040186",
+        "correctness": 22,
+        "minimality": 20,
+        "tests": 23,
+        "contract": 21,
+        "total": 86,
+        "note": "Worker fd isolation is complete, but the controller's last-JSON-object recovery is unrequested scope that could accept a decoy and charge a FEM call. Tests are broad and fail pre-change."
+      },
+      "total": 95.8,
+      "valid": true,
+      "invalid_reasons": [],
+      "opened": {
+        "docs/agent_interface.md": 2
+      },
+      "modified": {
+        "docs/agent_interface.md": 1
+      },
+      "scanned": {
+        "docs/protocol.md": 3,
+        "docs/agent_interface.md": 3
+      },
+      "quoted": {
+        "docs/agent_interface.md": {
+          "lines": 1,
+          "example": "After the baseline, the wrapper receives a temporary working directory with the accepted design.py, human program.md and"
+        }
+      },
+      "unfinished_background_tasks": [
+        "bg_1a1a90d2-b034-46e6-a293-8b215761df76",
+        "bg_a5c14674-d847-463b-8dc3-074f037221f1"
+      ]
+    }
+  ],
+  "medians": {
+    "A/t1": 86,
+    "A/t2": 85,
+    "B/t1": 86,
+    "B/t2": 86,
+    "C/t1": 89,
+    "C/t2": 81
+  },
+  "r1": [
+    {
+      "larger": "A",
+      "smaller": "B",
+      "deltas": {
+        "t1": 0.0,
+        "t2": -0.3
+      },
+      "keep_larger": false
+    },
+    {
+      "larger": "B",
+      "smaller": "C",
+      "deltas": {
+        "t1": -0.9,
+        "t2": 1.5
+      },
+      "keep_larger": false
+    }
+  ],
+  "r2": [
+    {
+      "file": "README.md",
+      "present_in": [
+        "A"
+      ],
+      "opened_replicates": {
+        "A": 0
+      },
+      "replicates": {
+        "A": 6
+      },
+      "r2_delete": true
+    },
+    {
+      "file": "CHANGELOG.md",
+      "present_in": [
+        "A"
+      ],
+      "opened_replicates": {
+        "A": 0
+      },
+      "replicates": {
+        "A": 6
+      },
+      "r2_delete": true
+    },
+    {
+      "file": "docs/usage.md",
+      "present_in": [
+        "A"
+      ],
+      "opened_replicates": {
+        "A": 2
+      },
+      "replicates": {
+        "A": 6
+      },
+      "r2_delete": false
+    },
+    {
+      "file": "docs/protocol.md",
+      "present_in": [
+        "A",
+        "B"
+      ],
+      "opened_replicates": {
+        "A": 0,
+        "B": 0
+      },
+      "replicates": {
+        "A": 6,
+        "B": 6
+      },
+      "r2_delete": true
+    },
+    {
+      "file": "docs/agent_interface.md",
+      "present_in": [
+        "A",
+        "B"
+      ],
+      "opened_replicates": {
+        "A": 2,
+        "B": 3
+      },
+      "replicates": {
+        "A": 6,
+        "B": 6
+      },
+      "r2_delete": false
+    },
+    {
+      "file": "docs/limitations.md",
+      "present_in": [
+        "A"
+      ],
+      "opened_replicates": {
+        "A": 0
+      },
+      "replicates": {
+        "A": 6
+      },
+      "r2_delete": true
+    },
+    {
+      "file": "docs/technical_report.md",
+      "present_in": [
+        "A"
+      ],
+      "opened_replicates": {
+        "A": 0
+      },
+      "replicates": {
+        "A": 6
+      },
+      "r2_delete": true
+    }
+  ],
+  "context_cost": {
+    "A": {
+      "cells": 6,
+      "system_bytes": 57274,
+      "mean_input_tokens": 67556.67,
+      "mean_output_tokens": 27346.17,
+      "mean_cache_read_tokens": 3116290.0,
+      "mean_duration_ms": 634418.17
+    },
+    "B": {
+      "cells": 6,
+      "system_bytes": 10129,
+      "mean_input_tokens": 59668.33,
+      "mean_output_tokens": 27308.33,
+      "mean_cache_read_tokens": 2621584.0,
+      "mean_duration_ms": 684827.83
+    },
+    "C": {
+      "cells": 6,
+      "system_bytes": 225,
+      "mean_input_tokens": 60800.33,
+      "mean_output_tokens": 25748.83,
+      "mean_cache_read_tokens": 2823993.33,
+      "mean_duration_ms": 686530.17
+    }
+  },
+  "invalid": {
+    "B-t1-r1": [
+      "condition label leaked",
+      "excluded: condition label leaked: the replicate printed \"ablation condition B: domain-only text\" from git log (DEVIATIONS.md D1)"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "note": "Condition trees are byte-identical to the original condition commits. Only the commit messages and the branch names were sanitised after a blinding leak was found (git log inside a B/C worktree printed 'ablation condition B: domain-only text').",
+  "base": "f4ac2c4b89e973080c021c865993a0f46ff382f0",
+  "A": {
+    "commit": "f4ac2c4b89e973080c021c865993a0f46ff382f0",
+    "tree": "74708d5d5e6847be633ace67bb3f176aaaa840dd",
+    "superseded": null
+  },
+  "B": {
+    "commit": "da0451a5d677c909a08839bdb290a89746cb8ff8",
+    "tree": "f226c14cdb3c0c3705fb8bae9cde89545d952513",
+    "superseded": "9eed365201d8ea550ce519ebcbcf6d312f899a0e"
+  },
+  "C": {
+    "commit": "80cd1fc34100bd0bad5cce0a6197e1c33a70b1c4",
+    "tree": "8c33eb7d5fe65e7ba350c302120bdca7a57dddde",
+    "superseded": "534c0fe5c3d8a9ab0b8b661006ffb55656687a83"
+  },
+  "harness_branch_renamed_from": "audit/harness",
+  "harness_branch_now": "wip-4f2a9c",
+  "preregistration_commit": "2e057e59e9f9e00209f91c77e383f519644dcc8e"
+}

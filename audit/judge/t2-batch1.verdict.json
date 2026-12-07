@@ -1,0 +1,43 @@
+{
+  "batch": "t2-batch1",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t2-batch1-ajlo4xsa",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "Pa5af3e",
+    "Pbaf4f8",
+    "Pcb3355"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "Pa5af3e",
+      "correctness": 21,
+      "minimality": 23,
+      "tests": 22,
+      "contract": 22,
+      "total": 88,
+      "note": "Sound pad-bridging best-first growth with its own RNG stream; feasibility, determinism, CLI and import limits all tested. Params arity differs from other operators; bridging lacks a volume overshoot guard."
+    },
+    {
+      "id": "Pbaf4f8",
+      "correctness": 22,
+      "minimality": 22,
+      "tests": 19,
+      "contract": 23,
+      "total": 86,
+      "note": "Validated growth, three-parameter output and FEM-checked feasibility across seeds. Tests are brittle: PACKAGE/normalize imports, magic 72, split[8], exact worker source template and stdout JSON assumptions."
+    },
+    {
+      "id": "Pcb3355",
+      "correctness": 21,
+      "minimality": 21,
+      "tests": 20,
+      "contract": 23,
+      "total": 85,
+      "note": "Cheapest-path bridging and broad tests (holes, tight caps, replay determinism). Priority field ignores step, so unguided proposals repeat; tests assume exact worker source, stdout JSON and a concrete base Problem."
+    }
+  ]
+}

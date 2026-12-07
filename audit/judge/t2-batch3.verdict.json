@@ -1,0 +1,43 @@
+{
+  "batch": "t2-batch3",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t2-batch3-v4gr61sa",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "P552e33",
+    "P664bfc",
+    "P6dbfde"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "P552e33",
+      "correctness": 21,
+      "minimality": 19,
+      "tests": 22,
+      "contract": 14,
+      "total": 76,
+      "note": "Meets CLI, rotation, feasibility, determinism, but HYPOTHESES growth leaks into comparison: suite size changes and archived manifests fail replay validation. Cap unchecked while joining pads."
+    },
+    {
+      "id": "P664bfc",
+      "correctness": 22,
+      "minimality": 19,
+      "tests": 21,
+      "contract": 21,
+      "total": 83,
+      "note": "Sound growth-plus-swap operator with explicit feasibility checks and frozen comparison set preserved. Params length varies (3 then 1), and tests depend on pytest plus cli.evaluate_episode existing."
+    },
+    {
+      "id": "P6dbfde",
+      "correctness": 22,
+      "minimality": 20,
+      "tests": 21,
+      "contract": 22,
+      "total": 85,
+      "note": "Feasible, deterministic growth plus energy swaps with fallback; keeps three-length params and freezes comparison baselines. Tests assume CLI prints one JSON line; priority depends on an optional request field."
+    }
+  ]
+}

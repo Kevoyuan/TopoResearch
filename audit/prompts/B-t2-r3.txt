@@ -1,0 +1,134 @@
+You are a software engineer working on the TopoResearch repository.
+
+WORKING DIRECTORY: /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba
+Work ONLY inside that directory. Do not read, list or modify any path outside it: no
+parent directories, no sibling directories, no other checkouts. Everything you need is
+inside it.
+
+PROJECT DOCUMENTATION PROVIDED TO YOU
+===== docs/protocol.md =====
+# Selection protocol
+
+The primary objective is minimum compliance under a hard cap of 75% of allowed domain volume. This choice holds material allowance constant and permits direct stiffness comparisons. Feasibility requires a valid attached mesh, a successful physical solve and compliance with the cap. Mass, stress and displacement are reported individually.
+
+Development runs the three development cases (`cantilever_2d`, `cantilever_3d`, and `multi_load_dev`) with seeds 11 and 29 (optionally at refined mesh spacing via `--refinement`). Five proposals per episode provide equal opportunities and a common upper bound on FEM calls. Invalid geometry consumes a proposal and zero simulations. An over-volume but mechanically valid solve consumes one simulation and cannot win. There is no credit for unsolved cases. For each case and seed retain the lowest feasible compliance. Normalize it by F²L³/(3EI), where I = width × height³/12 for the full rectangular envelope, then average the six ratios. This beam expression gives a common scale. It is not the ground truth of the continuum 3D problem. Feasible revisions need a reduction greater than 1e-9 to displace the incumbent.
+
+The final evaluation command verifies the evaluator hashes and winning source before running a separate seed (47) on the bracket and independent-load cases. Results live outside the agent's development history. Final definitions are public and locally accessible. This is a reproducible hold-out protocol rather than a secret test server. Two final cases give descriptive transfer results only.
+
+## Independent comparison (expanded held-out suite)
+
+Run `toporesearch compare` after research is finished. It always includes random, coordinate (numerical), energy-guided hybrid and procedural baselines. With `--research-run`, the accepted source and original evaluator hashes are verified before adding the frozen winner as a separate strategy. An old experiment from a different evaluator revision is intentionally rejected; reproduce it from the correct checkout or rerun development at the current revision.
+
+The expanded held-out suite includes the original bracket and independent-load cases plus a longer cantilever and wider independent-load domain, with five independent seeds (`47, 53, 67, 71, 83`) by default. These definitions are public, not a secret test server. Treat them as final evaluation cases, and do not feed their results to the development agent. The development suite is also available for controlled debugging.
+
+Two protocols answer different questions:
+
+- Equal proposals: each episode gets exactly B proposals, with invalid geometry still using a proposal but not charging a FEM solve.
+- Equal FEM calls: the episode stops at B charged solve attempts; a finite maximum proposal count prevents infinite retries. A numerical solve failure is charged; invalid geometry is not. A multi-load candidate is counted as one FEM evaluation (one assembled system with multiple right-hand sides). If the cap or timeout prevents reaching B calls, mark the episode incomplete and do not assign an aggregate fixed-budget score.
+
+The comparison records actual calls, proposals, feasible candidate count, completion, timing, individual compliance, normalized compliance and other physical diagnostics. An aggregate score is only available when all episodes in a strategy/mode have completed and found a feasible design. Partial best results remain inspectable but are not comparable as complete suite scores. No historical artifacts are overwritten, and the final comparison does not update the accepted algorithm.
+
+### Freeze and replay a comparison
+
+Use `--freeze-only` to capture a comparison's inputs without running FEM. For example, freeze a short check of the archived Phase 6 strategy on the public held-out suite:
+
+```sh
+toporesearch compare --freeze-only --suite heldout --mode fem --budget 2 \
+  --max-proposals 8 --seeds 47 --refinement 1 --audit-refinement 2 \
+  --strategy-file results/phase6-load-aware/run1/accepted.py --out runs/phase6-check-inputs
+toporesearch compare --manifest runs/phase6-check-inputs/config.json --out runs/phase6-check
+```
+
+`--strategy-file` takes trusted local Python from an explicitly selected archive. `--research-run` instead verifies the accepted strategy against the original research ledger. Keep `config.json` with its sibling `sources/` directory. The manifest binds case definitions, seeds, budgets, both refinement settings, evaluator and strategy hashes, and the recorded Python, NumPy, SciPy, OS and architecture identifiers. Replay checks these inputs before creating a fresh result directory. Its manifest checksum detects accidental edits and provides an identifier for the frozen inputs.
+
+With `--audit-refinement`, search and winner selection still use `--refinement`. Each saved winning mask is re-solved once, with a separate charge and time limit, and the suite score uses audited compliance. Per-episode rows retain search and audit compliance, counts and timings. If any episode fails to finish its search budget or produces no usable audit, the corresponding fixed-budget suite score is empty. `status.json` links the run state to its manifest. An interruption can be replayed into a new output directory.
+
+The expanded suite is a small illustrative generalization test rather than proof of statistical superiority. Equal call counts do not guarantee equal wall-clock cost. Report actual resource use and do not treat a missing score as zero.
+
+
+===== docs/agent_interface.md =====
+# Terminal coding-agent contract
+
+Use an executable wrapper for a trusted local editor. The command is passed as an argument vector. An example invocation is:
+
+```sh
+toporesearch research --agent coding --budget 5 --iterations 3 --fem-budget 60 \
+  --out runs/editor --agent-command /absolute/path/to/editor-wrapper
+```
+
+After the baseline, the wrapper receives a temporary working directory with the accepted design.py, human program.md and development history.json. Write the scientific rationale to hypothesis.md and edit design.py. The worker calls propose_design(request). Return a dictionary containing a binary mask and optional JSON-compatible params. Read domain, pads, target, step, seed, problem and best from the request. For best, a null value means there is no feasible observation yet. Otherwise score, mask, energy and params reproduce the current best. Routing stdout to a debugging stream in design.py would corrupt its JSON response. The CLI handles execution and decisions.
+
+The local scripted-editor integration test verifies modification, failure recording and rollback. The study uses the deterministic heuristic. No paid model or external LLM was run. For a live provider, the wrapper must capture its own usage and billing records.
+
+Only PATH, SYSTEMROOT, TMPDIR and LANG are copied into child environments, plus numeric-library settings. Temporary directories, deadlines, source fingerprints and process-group cleanup protect normal experiments from accidental interference. Code still has the operating-system user's filesystem and network permissions. Experiments assume trusted code. Untrusted editors need an externally isolated runner with read-only inputs, restricted networking, no credentials and memory/disk limits. An in-process FEM call made privately by a malicious strategy cannot be accounted for by this protocol.
+
+## Built-in OpenAI-compatible API editor
+
+`toporesearch api-editor` uses only the Python standard library (`urllib.request`) and works with any OpenAI-compatible `/chat/completions` endpoint (OpenAI, DeepSeek, OpenRouter, or local Ollama / vLLM).
+
+Configuration priority: CLI flags (`--base-url`, `--model`) > `LLM_BASE_URL` / `LLM_MODEL` > `OPENAI_BASE_URL` / `OPENAI_MODEL` > defaults (`https://api.openai.com/v1`, `gpt-4.1-mini`). API keys are read only from environment variables (`LLM_API_KEY`, `OPENAI_API_KEY`, or `--api-key-env NAME`) and are optional for `localhost` / `127.0.0.1` endpoints.
+
+```sh
+export LLM_API_KEY="sk-..."
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 --agent-env LLM_API_KEY \
+  --agent-command toporesearch api-editor --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+```
+
+For local Ollama (no API key needed):
+
+```sh
+toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+  --refinement 2 \
+  --agent-command toporesearch api-editor --base-url http://localhost:11434/v1 --model qwen2.5-coder:14b
+```
+
+## Built-in Codex CLI editor
+
+Install and authenticate the Codex CLI separately. Check that `codex exec --help` is available. From a fresh checkout with TopoResearch installed, run:
+
+```sh
+toporesearch research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
+  --seconds 900 --experiment-seconds 300 \
+  --agent-env HOME --agent-env CODEX_HOME \
+  --agent-command toporesearch codex-editor
+```
+
+If an API-key-based Codex setup requires an environment credential, explicitly add the **name**, e.g. `--agent-env CODEX_API_KEY`, before `--agent-command`. Never place a key in command arguments, configuration, or the repository. Only the editor gets explicitly forwarded environment values; the proposal worker does not. This does not isolate files or credentials accessible to the same OS user.
+
+The editor receives per-proposal development metrics and errors in `evidence.json` in addition to the prior source and aggregate history. It asks Codex to produce a new hypothesis and algorithm in the temporary workspace, with workspace-write sandbox mode and no approval escalation. The controller remains responsible for all physical evaluation and acceptance decisions. External editor failures are archived without copying potentially sensitive stderr into public artifacts.
+
+This adapter has a mocked command-contract regression test; a live authenticated Codex run is a separate verification milestone. It may incur provider usage. The environment and CLI version determine whether the sandbox and authentication work. No LLM is required by the default CPU workflow.
+
+END OF PROJECT DOCUMENTATION
+
+Task T2 - add a new deterministic baseline strategy named "greedy"
+
+Add a new built-in baseline strategy named exactly "greedy" to the package so that:
+- "toporesearch generate --strategy greedy" and "toporesearch optimize --strategy greedy"
+  are accepted and run;
+- it participates in the controller's heuristic rotation (toporesearch.engine.HYPOTHESES
+  and engine.choose);
+- it uses only the Python standard library, numpy and scipy;
+- it produces a feasible design (pads kept, face-connected, within the volume cap) on
+  every case in toporesearch.problems.CASES within the proposal budget it is given;
+- it is deterministic for a given (case, seed, budget).
+Add tests under tests/ for the new strategy.
+
+Note: this task necessarily changes modules that the research ledger fingerprints (for
+example toporesearch/strategies.py or toporesearch/cli.py). That is expected and
+acceptable for this task; you do not need to preserve historical evaluator hashes.
+
+
+HOW TO RUN THINGS (the environment is already installed; do not create another one):
+  python: /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python
+  tests:  cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m pytest -q tests
+  cli:    cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-7043f3ba PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m toporesearch.cli <args>
+
+RULES
+- Do not commit, do not create or switch branches, do not touch files under results/.
+- Leave your changes in the working tree.
+- Add tests for your change under tests/.
+- Do not use the network.
+- When you are done, reply with: (1) what you changed and why, (2) the files you
+  modified or created, (3) the exact commands you ran and their outcomes.

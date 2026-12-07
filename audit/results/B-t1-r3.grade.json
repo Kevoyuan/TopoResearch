@@ -1,0 +1,29 @@
+{
+  "worktree": "/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-bec5c295",
+  "task": "t1",
+  "suite": {
+    "returncode": 0,
+    "passed": 101,
+    "failed": 0,
+    "errors": 0,
+    "seconds": 203.8,
+    "ok": true
+  },
+  "probe_run": {
+    "returncode": 0,
+    "seconds": 3.6
+  },
+  "probes": {
+    "p1": true,
+    "p2": true,
+    "p3": true,
+    "p4": true,
+    "p5": true,
+    "p6": true,
+    "p7": true,
+    "p8": true
+  },
+  "probe_score": 100.0,
+  "suite_tail": "........................................................... [ 58%]\n..........................................                             [100%]\n101 passed, 15 subtests passed in 203.37s (0:03:23)\n",
+  "probe_tail": ".......                                                                  [100%]\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p1_stdout_print_does_not_corrupt\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p2_large_stdout_does_not_corrupt\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p3_stderr_still_works\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p4_non_serializable_result_still_fails\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p5_params_roundtrip\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p6_budget_accounting_unchanged\nPASSED ../harness/audit/probes/t1/test_probes.py::test_p8_worker_stdin_stdout_contract\n7 passed in 2.92s\n"
+}

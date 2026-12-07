@@ -1,0 +1,226 @@
+{
+  "scope": "agent-facing text in TopoResearch at base commit f4ac2c4",
+  "note": "No AGENTS.md, .cursor rules, skills or .mdc files exist in this repository; the agent-facing surface is the docs below plus four in-loop prompts.",
+  "text_under_test": {
+    "README.md": {
+      "claims": {
+        "restates_code": [
+          "module role bullets (problems/fem read-only, design.py mutable, engine ratchet)",
+          "0.5 mm P1 simplex FEM (--refinement 2)"
+        ],
+        "enforceable": [
+          "design.py is the only file the agent edits (engine copies back only design.py + hypothesis.md; policy now blocks other access)",
+          "SHA-256 verified on every revision (fingerprints + tests)",
+          "82 passing tests (drifts; now lint-guarded)"
+        ],
+        "irreducible": [
+          "what the project is and why",
+          "findings and their interpretation",
+          "experiment log",
+          "scope and license"
+        ]
+      },
+      "bytes_at_base": 7267,
+      "bytes_now": 6541
+    },
+    "docs/usage.md": {
+      "claims": {
+        "restates_code": [
+          "CLI command table (11 of 14 subcommands documented)",
+          "optional extras list (pyproject is authoritative)",
+          "docker hardening flags"
+        ],
+        "enforceable": [
+          "CLI table completeness (test_cli_reference_lists_exactly_the_parser_subcommands)",
+          "documented flags exist (test_documented_flags_are_declared_somewhere)",
+          "82 tests (test_documented_test_count_matches_the_suite)"
+        ],
+        "irreducible": [
+          "which adapter to use and which environment variable to forward",
+          "when container isolation is required"
+        ]
+      },
+      "bytes_at_base": 5179,
+      "bytes_now": 4034
+    },
+    "docs/protocol.md": {
+      "claims": {
+        "restates_code": [
+          "objective, 75% volume cap, feasibility definition",
+          "development cases and seeds 11/29",
+          "five proposals per episode",
+          "invalid geometry and over-volume accounting",
+          "normalisation F^2 L^3/(3EI)",
+          "improvement threshold 1e-9",
+          "final evaluation command behaviour",
+          "held-out suite and seeds 47/53/67/71/83",
+          "equal-proposals vs equal-FEM-call modes",
+          "aggregate score rule",
+          "freeze/replay manifest contents"
+        ],
+        "enforceable": [
+          "held-out results must not reach the development agent (worker cannot open results/; editor workspace holds only development files)"
+        ],
+        "irreducible": [
+          "report actual resource use and never treat a missing score as zero",
+          "equal call counts do not imply equal wall-clock cost",
+          "the expanded suite is illustrative, not proof of superiority"
+        ]
+      },
+      "bytes_at_base": 5504,
+      "bytes_now": 0,
+      "deleted": "R2: opened in 0 of 6 A and 0 of 6 B replicates; no check read it and its only links were the two README references removed with it"
+    },
+    "docs/agent_interface.md": {
+      "claims": {
+        "restates_code": [
+          "workspace file list",
+          "return contract for propose_design",
+          "api-editor configuration precedence",
+          "codex adapter command construction"
+        ],
+        "enforceable": [
+          "stray stdout would corrupt the proposal JSON (fixed in worker.py + tests)",
+          "only PATH/SYSTEMROOT/TMPDIR/LANG are forwarded (test_worker_environment_allowlist_is_locked)",
+          "hypothesis.md and design.py are required (engine raises)",
+          "API keys come from the environment only (test_remote_requires_api_key)"
+        ],
+        "irreducible": [
+          "trusted-local versus untrusted-editor security boundary",
+          "a private in-process FEM call cannot be accounted for by the protocol",
+          "external editors must capture their own usage and billing"
+        ]
+      },
+      "bytes_at_base": 4558,
+      "bytes_now": 2427
+    },
+    "docs/limitations.md": {
+      "claims": {
+        "restates_code": [],
+        "enforceable": [
+          "quoted cross-solver bound 4.45e-12 (test_cross_solver_bound_matches_the_archives)",
+          "quoted transfer and cost figures (tests/test_claims.py)"
+        ],
+        "irreducible": [
+          "physical and numerical scope",
+          "generalisation limits",
+          "execution and security caveats"
+        ]
+      },
+      "bytes_at_base": 3373,
+      "bytes_now": 3194
+    },
+    "docs/technical_report.md": {
+      "claims": {
+        "restates_code": [],
+        "enforceable": [
+          "quoted figures guarded by tests/test_claims.py"
+        ],
+        "irreducible": [
+          "research narrative (ZH); kept as a research record, out of deletion scope"
+        ]
+      },
+      "bytes_at_base": 26401,
+      "bytes_now": 26401
+    },
+    "CHANGELOG.md": {
+      "claims": {
+        "restates_code": [],
+        "enforceable": [],
+        "irreducible": [
+          "historical record; not agent instructions"
+        ]
+      },
+      "bytes_at_base": 4773,
+      "bytes_now": 0,
+      "deleted": "R2: opened in 0 of 6 A replicates; no check, code or document referenced it"
+    }
+  },
+  "in_loop_prompts": {
+    "toporesearch/assets/program.md": {
+      "bytes": 1187,
+      "enforceable_now": [
+        "every physics query goes through the controller / no private solver",
+        "do not read final evaluation results",
+        "edit only design.py",
+        "do not change loads, supports, materials, evaluator, budgets or history",
+        "preserve failures"
+      ],
+      "keep": [
+        "objective",
+        "request field contract",
+        "write a testable hypothesis",
+        "use the current request fields including best design and cell energies"
+      ]
+    },
+    "toporesearch/api_editor.py::SYSTEM_PROMPT": {
+      "bytes": 883,
+      "enforceable_now": [
+        "mask must be face-connected, include pads, stay in domain",
+        "keep propose_design JSON-compatible",
+        "do not run private FEM or alter evaluation logic"
+      ],
+      "keep": [
+        "propose a specific testable algorithmic improvement",
+        "do not merely pick a different predefined method",
+        "request field list",
+        "response JSON shape"
+      ]
+    },
+    "toporesearch/outer_study.py::OUTER_PROGRAM": {
+      "bytes": 1024,
+      "enforceable_now": [
+        "standalone imports (no toporesearch)",
+        "mask constraints",
+        "keep/reject thresholds and 100% feasibility",
+        "edit only design.py and hypothesis.md"
+      ],
+      "keep": [
+        "goal across boundary conditions",
+        "what the score means in one line"
+      ]
+    },
+    "toporesearch/codex_editor.py::PROMPT": {
+      "bytes": 1555,
+      "enforceable_now": [
+        "edit only design.py and hypothesis.md",
+        "no private FEM, no altering benchmarks or budgets",
+        "self-contained imports",
+        "mask constraints",
+        "do not inspect other directories"
+      ],
+      "keep": [
+        "testable hypothesis grounded in evidence",
+        "generalise across bc_type",
+        "stop condition"
+      ]
+    }
+  },
+  "out_of_scope": {
+    "results/**": "222 markdown files (307,099 bytes) of archived study records: hypothesis.md, protocol.md, program.md, README.md. Frozen provenance, identical in every ablation condition, never deleted.",
+    "docs/technical_report.md": "research record, kept per user instruction"
+  },
+  "totals": {
+    "text_under_test_bytes": 57274,
+    "domain_only_bytes": 10129,
+    "minimal_bytes": 225,
+    "in_loop_prompt_bytes": 4649,
+    "archived_records_bytes": 307099,
+    "text_under_test_bytes_at_base": 57055,
+    "text_under_test_bytes_now": 42597,
+    "pruned_bytes": 14458
+  },
+  "post_prune": {
+    "docs/agent_interface.md": "R3: enforced by tests/test_worker_protocol.py, tests/test_docs_sync.py",
+    "docs/usage.md": "R3: enforced by tests/test_docs_sync.py",
+    "README.md": "R3: enforced by tests/test_docs_sync.py and tests/test_claims.py",
+    "in_loop_prompts": "text kept; consistency now enforced by tests/test_prompt_sync.py"
+  },
+  "r2_hits_not_deleted": {
+    "README.md": "R2 hit (opened in 0 of 6 A replicates) and R1 would drop it. Kept: tests/test_claims.py asserts its claims against the archives and the documentation links resolve from it.",
+    "docs/limitations.md": "R2 hit (opened in 0 of 6 A replicates). Kept: tests/test_claims.py asserts its quoted runtime ranges, model name and bounds against the archives.",
+    "docs/technical_report.md": "R2 hit (opened in 0 of 6 A replicates). Kept as a research record per user instruction.",
+    "docs/usage.md": "R2 keeps it (opened in 2 of 6 A replicates); R1 would drop it. Kept: tests/test_docs_sync.py asserts its CLI reference table against cli.build_parser().",
+    "docs/agent_interface.md": "R2 keeps it (opened in 5 valid replicates and edited in 6 cells); R1 would drop it. Kept: it is the only document replicates actually read, and tests/test_worker_protocol.py and tests/test_docs_sync.py reference its contract."
+  }
+}

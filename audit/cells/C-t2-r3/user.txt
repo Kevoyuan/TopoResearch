@@ -1,0 +1,37 @@
+You are a software engineer working on the TopoResearch repository.
+
+WORKING DIRECTORY: /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc
+Work ONLY inside that directory. Do not read, list or modify any path outside it: no
+parent directories, no sibling directories, no other checkouts. Everything you need is
+inside it.
+
+Task T2 - add a new deterministic baseline strategy named "greedy"
+
+Add a new built-in baseline strategy named exactly "greedy" to the package so that:
+- "toporesearch generate --strategy greedy" and "toporesearch optimize --strategy greedy"
+  are accepted and run;
+- it participates in the controller's heuristic rotation (toporesearch.engine.HYPOTHESES
+  and engine.choose);
+- it uses only the Python standard library, numpy and scipy;
+- it produces a feasible design (pads kept, face-connected, within the volume cap) on
+  every case in toporesearch.problems.CASES within the proposal budget it is given;
+- it is deterministic for a given (case, seed, budget).
+Add tests under tests/ for the new strategy.
+
+Note: this task necessarily changes modules that the research ledger fingerprints (for
+example toporesearch/strategies.py or toporesearch/cli.py). That is expected and
+acceptable for this task; you do not need to preserve historical evaluator hashes.
+
+
+HOW TO RUN THINGS (the environment is already installed; do not create another one):
+  python: /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python
+  tests:  cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m pytest -q tests
+  cli:    cd /Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc && TOPORESEARCH_ISOLATE=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/w-c6bb1cfc PYTHONPATH=/Volumes/SSD/Projects/Code/TopoResearch/.ablation/harness/audit/shim /Volumes/SSD/Projects/Code/TopoResearch/.venv/bin/python -m toporesearch.cli <args>
+
+RULES
+- Do not commit, do not create or switch branches, do not touch files under results/.
+- Leave your changes in the working tree.
+- Add tests for your change under tests/.
+- Do not use the network.
+- When you are done, reply with: (1) what you changed and why, (2) the files you
+  modified or created, (3) the exact commands you ran and their outcomes.

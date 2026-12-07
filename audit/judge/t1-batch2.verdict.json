@@ -1,0 +1,43 @@
+{
+  "batch": "t1-batch2",
+  "workdir": "/var/folders/vh/jn9_p_l12p328yr0fdn3zfdw0000gn/T/topo-judge-t1-batch2-z_qfk06x",
+  "exit_code": -9,
+  "terminated_after_verdict": true,
+  "source": "verdict.json",
+  "expected_ids": [
+    "P223d39",
+    "P28abc7",
+    "P65284c"
+  ],
+  "missing_ids": [],
+  "complete": true,
+  "verdict": [
+    {
+      "id": "P223d39",
+      "correctness": 23,
+      "minimality": 22,
+      "tests": 23,
+      "contract": 24,
+      "total": 92,
+      "note": "fd-level redirect plus last-masked-object recovery is sound; parse_proposal's strict UTF-8 decode can't recover after non-UTF8 noise. Tests cover worker noise, accounting, sandbox path and docker command."
+    },
+    {
+      "id": "P28abc7",
+      "correctness": 23,
+      "minimality": 22,
+      "tests": 22,
+      "contract": 23,
+      "total": 90,
+      "note": "Correct fd redirect and strict last-masked recovery; rebinding sys.stdout to sys.stderr is redundant and couples the streams. Good tests, though one asserts on worker source text."
+    },
+    {
+      "id": "P65284c",
+      "correctness": 20,
+      "minimality": 20,
+      "tests": 21,
+      "contract": 24,
+      "total": 85,
+      "note": "Worker isolation handles closed/replaced stdout and late writers, but parse_proposal scans line-wise and picks the first masked object, missing same-line noise or decoys. Extra shutdown machinery."
+    }
+  ]
+}
