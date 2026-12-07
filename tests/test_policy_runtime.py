@@ -1,8 +1,12 @@
 """The runtime policy must stop escapes without breaking the allowed libraries."""
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
+from toporesearch import policy
 from toporesearch.engine import episode
 from toporesearch.problems import CASES
 
@@ -82,6 +86,16 @@ def propose_design(request):
     socket.socket().connect(("127.0.0.1", 9))
     return {"mask": request["domain"]}
 """,
+    "ctypes_dlopen": """
+import sys
+
+import numpy as np
+
+
+def propose_design(request):
+    sys.modules["ctypes"].CDLL(None)
+    return {"mask": request["domain"]}
+""",
 }
 
 
@@ -103,3 +117,42 @@ def test_runtime_policy_blocks_escapes(tmp_path, name):
     assert best is None, name
     assert trace[0]["fem_calls"] == 0, name
     assert trace[0].get("error"), name
+
+
+RUNTIME_PROBE = """
+import sys
+
+sys.path.insert(0, {root!r})
+
+from toporesearch.policy import install_runtime_policy
+
+install_runtime_policy()
+
+import ctypes
+
+import numpy
+
+assert ctypes.pythonapi is not None, "ctypes could not load the interpreter handle"
+assert numpy.__version__
+
+try:
+    ctypes.CDLL(None)
+except PermissionError as exc:
+    print("refused", exc)
+else:
+    raise SystemExit("ctypes.CDLL(None) was allowed under the runtime policy")
+print("ok")
+"""
+
+
+def test_runtime_policy_preloads_ctypes_and_still_refuses_dlopen(tmp_path):
+    root = str(Path(policy.__file__).resolve().parent.parent)
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", RUNTIME_PROBE.format(root=root)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert "ok" in proc.stdout

@@ -16,7 +16,9 @@ into three layered checks:
 
 The runtime layers can only refuse what is not already imported: numpy and scipy
 preload ctypes, importlib, marshal, pathlib, pickle, shutil, tempfile and urllib, so
-those modules are covered by the static check alone.
+those modules are covered by the static check alone. The proposal worker starts cold,
+so install_runtime_policy imports ctypes itself before the audit hook exists; see its
+docstring for why that has to happen first.
 """
 import ast
 import builtins
@@ -196,9 +198,21 @@ def install_runtime_policy(*, allow_strategies_helper=False):
     Covers what the import guard cannot: file access outside the interpreter's own
     library paths and the proposal workspace, process creation, network use and dynamic
     library loading.
+
+    ctypes is imported before the hook exists because it dlopens the interpreter handle
+    while it initialises. Refusing that one dlopen makes numpy and scipy unimportable
+    on CPython builds whose ctypes does not tolerate a refused load, which would break
+    every legitimate proposal. Loading the handle first keeps the allowed stack
+    importable and still refuses every dlopen a proposal attempts afterwards,
+    ctypes.CDLL(None) included.
     """
     import os
     import sys
+
+    try:
+        import ctypes  # noqa: F401 - preloaded so the allowed stack can import it
+    except ImportError:
+        pass
 
     prefixes = _allowed_prefixes()
 
