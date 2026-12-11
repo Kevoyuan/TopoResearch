@@ -67,7 +67,9 @@ The lesson is not that an LLM has replaced SIMP. It is that experimental control
 
 [Phase 6 discovery](results/phase6-load-aware/README.md) · [Phase 9 ablation](results/phase9-ablation/README.md)
 
-## Quickstart — one CLI, two workflows
+## Quickstart
+
+One CLI, two workflows: optimization and autonomous research.
 
 Requires Python 3.9+ (tested on 3.12). From a terminal with Python 3.12 installed:
 
