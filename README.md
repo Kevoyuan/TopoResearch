@@ -110,12 +110,12 @@ OpenAI-compatible APIs, local Ollama/vLLM and model-agnostic file exchange are a
 
 TopoResearch provides two separate entry points: the original research CLI
 (`toporesearch`) and a versioned, machine-readable application CLI
-(`toporesearch-agent`). The latter runs one supported benchmark without
+(`topo`). The latter runs one supported benchmark without
 starting an LLM research loop.
 
 ```sh
-toporesearch-agent capabilities
-toporesearch-agent optimize --case cantilever_3d --strategy hybrid \
+topo capabilities
+topo optimize --case cantilever_3d --strategy hybrid \
   --budget 25 --fem-budget 25 --seconds 240 --refinement 2 --seed 11 \
   --out runs/agent-opt-001
 ```
