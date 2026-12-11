@@ -69,7 +69,7 @@ The lesson is not that an LLM has replaced SIMP. It is that experimental control
 
 ## Quickstart
 
-Python 3.9–3.12 (tested on 3.12). From a terminal with Python 3.12 installed:
+Requires Python 3.9+ (tested on 3.12). From a terminal with Python 3.12 installed:
 
 ```sh
 git clone https://github.com/Kevoyuan/TopoResearch.git
