@@ -106,6 +106,37 @@ The controller evaluates the agent's code changes, preserves accepted versions a
 
 OpenAI-compatible APIs, local Ollama/vLLM and model-agnostic file exchange are also supported. See [CLI and LLM adapter recipes](docs/usage.md#running-external-llm-coding-agents).
 
+## Use from a coding agent
+
+TopoResearch provides two separate entry points: the original research CLI
+(`toporesearch`) and a versioned, machine-readable application CLI
+(`toporesearch-agent`). The latter runs one supported benchmark without
+starting an LLM research loop.
+
+```sh
+toporesearch-agent capabilities
+toporesearch-agent optimize --case cantilever_3d --strategy hybrid \
+  --budget 25 --fem-budget 25 --seconds 240 --refinement 2 --seed 11 \
+  --out runs/agent-opt-001
+```
+
+To apply a locally discovered algorithm rather than one of the built-in strategies,
+pass `--strategy-file runs/research/accepted.py` instead of `--strategy hybrid`.
+Custom Python sources require Docker isolation (build the sandbox image first)
+or explicit trusted-local execution with `--trust-strategy`. Process mode is not
+a security sandbox.
+
+Each run returns versioned JSON with status, actual budgets, compliance and
+artifact paths; it also records the strategy source and evaluator fingerprints.
+A partial result is not a completed experiment. This interface is limited to
+predefined research benchmarks, not arbitrary CAD parts or safety certification.
+
+**Agent Skill:** [skills/toporesearch/SKILL.md](skills/toporesearch/SKILL.md)
+describes the workflow, verification steps and stop conditions for Codex,
+Claude Code and other coding agents. Copy the skill directory to your agent's
+supported skills location, or ask your agent to read the file directly.
+See [Agent CLI usage and contract](docs/agent_cli.md) for details.
+
 ## What we found
 
 Nine phases of controlled experiments examine numerical validity, physical priors, compute budgets and generalization. The results below are reported by the repository's studies, not claims of universal optimizer superiority.
