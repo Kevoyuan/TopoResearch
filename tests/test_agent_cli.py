@@ -117,3 +117,30 @@ def test_nonpositive_budget_rejected(tmp_path, flag):
     with pytest.raises(SystemExit) as exc:
         agent_cli.main(["optimize", flag, "0", "--out", str(tmp_path / "run")])
     assert exc.value.code == 2
+
+
+def test_docker_unavailable_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent_cli, "check_docker_available", lambda: (False, "test"))
+    out = tmp_path / "run"
+    with pytest.raises(SystemExit) as exc:
+        agent_cli.main(["optimize", "--sandbox", "docker", "--out", str(out)])
+    assert exc.value.code == 2
+    assert not out.exists()
+
+
+def test_real_builtin_episode_and_replay(tmp_path, capsys):
+    import numpy as np
+    from toporesearch.fem import evaluate
+    from toporesearch.problems import CASES
+
+    out = tmp_path / "run"
+    assert agent_cli.main(["optimize", "--case", "cantilever_3d",
+                           "--strategy", "procedural", "--budget", "3",
+                           "--fem-budget", "1", "--out", str(out)]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["metrics"]["fem_calls"] == 1
+    assert data["metrics"]["proposals"] == 1
+    with np.load(data["artifacts"]["best_geometry"], allow_pickle=False) as archive:
+        metrics, _ = evaluate(CASES["cantilever_3d"], archive["mask"], refinement=1)
+    assert metrics["feasible"]
+    assert metrics["compliance"] == pytest.approx(data["metrics"]["compliance"])
