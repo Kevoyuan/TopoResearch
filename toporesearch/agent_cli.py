@@ -65,7 +65,7 @@ def capabilities():
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="topo")
+    parser = argparse.ArgumentParser(prog="topores")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("capabilities")
     opt = commands.add_parser("optimize")
