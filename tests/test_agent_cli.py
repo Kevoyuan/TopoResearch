@@ -144,3 +144,64 @@ def test_real_builtin_episode_and_replay(tmp_path, capsys):
         metrics, _ = evaluate(CASES["cantilever_3d"], archive["mask"], refinement=1)
     assert metrics["feasible"]
     assert metrics["compliance"] == pytest.approx(data["metrics"]["compliance"])
+
+
+@pytest.mark.parametrize("command", sorted(agent_cli.DELEGATED_COMMANDS))
+def test_unified_cli_forwards_legacy_commands(command, monkeypatch):
+    calls = []
+
+    def legacy_main(argv):
+        calls.append(argv)
+        return 17
+
+    monkeypatch.setattr(agent_cli.legacy_cli, "main", legacy_main)
+    args = [command, "--example", "value", "--agent-command", "topores", "codex-editor"]
+    assert agent_cli.main(args) == 17
+    assert calls == [args]
+
+
+def test_unified_cli_discovery_and_help_match_legacy_parser(capsys):
+    import argparse
+
+    parser = agent_cli.legacy_cli.build_parser()
+    subparsers = next(
+        action for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    expected = (set(subparsers.choices) - {"optimize"}) | {"capabilities", "optimize"}
+    capabilities = agent_cli.capabilities()
+    assert capabilities["executable"] == "topores"
+    assert capabilities["compatibility_executable"] == "toporesearch"
+    assert set(capabilities["commands"]) == expected
+    assert set(capabilities["output_contract"]["versioned_commands"]) == {
+        "capabilities", "optimize"
+    }
+
+    with pytest.raises(SystemExit) as exc:
+        agent_cli.main(["--help"])
+    assert exc.value.code == 0
+    help_text = capsys.readouterr().out
+    for command in expected:
+        assert command in help_text
+
+
+def test_unified_cli_prepare_matches_legacy_output(capsys):
+    assert agent_cli.legacy_cli.main(["prepare"]) == 0
+    expected = json.loads(capsys.readouterr().out)
+    assert agent_cli.main(["prepare"]) == 0
+    assert json.loads(capsys.readouterr().out) == expected
+
+
+@pytest.mark.parametrize("command", ["research", "compare", "replay", "codex-editor"])
+def test_unified_cli_delegated_help(command, capsys):
+    with pytest.raises(SystemExit) as exc:
+        agent_cli.main([command, "--help"])
+    assert exc.value.code == 0
+    assert "usage:" in capsys.readouterr().out.lower()
+
+
+def test_unified_cli_rejects_unknown_command(capsys):
+    with pytest.raises(SystemExit) as exc:
+        agent_cli.main(["not-a-command"])
+    assert exc.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
