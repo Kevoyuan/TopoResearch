@@ -16,7 +16,7 @@ cross-solver = ["scikit-fem>=10"]
 visualization = ["matplotlib>=3.8"]
 [project.scripts]
 toporesearch = "toporesearch.cli:main"
-toporesearch-agent = "toporesearch.agent_cli:main"
+topo = "toporesearch.agent_cli:main"
 [tool.setuptools.packages.find]
 include = ["toporesearch*"]
 [tool.setuptools.package-data]
