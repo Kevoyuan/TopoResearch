@@ -1,6 +1,6 @@
 # Agent CLI
 
-The agent-facing entry point is additive: `toporesearch-agent` uses the existing
+The agent-facing entry point is additive: `topo` uses the existing
 episode engine. The original `toporesearch` research CLI and its protected
 evaluator files are unchanged.
 
@@ -10,7 +10,7 @@ From the repository root in an activated Python virtual environment:
 
 ```sh
 python -m pip install -e '.[visualization]'
-toporesearch-agent capabilities
+topo capabilities
 ```
 
 The [portable Agent Skill](../skills/toporesearch/SKILL.md) contains routing rules
@@ -21,7 +21,7 @@ file. This project does not install an MCP server.
 ## Apply a strategy
 
 ```sh
-toporesearch-agent optimize --case cantilever_3d --strategy hybrid \
+topo optimize --case cantilever_3d --strategy hybrid \
   --budget 25 --fem-budget 25 --seconds 240 --seed 11 --refinement 2 \
   --out runs/agent-opt-001
 ```
@@ -38,7 +38,7 @@ To apply a standalone Python strategy from a local research run:
 
 ```sh
 docker build -f Dockerfile.sandbox -t toporesearch-sandbox:latest .
-toporesearch-agent optimize --case cantilever_3d \
+topo optimize --case cantilever_3d \
   --strategy-file runs/research/accepted.py --sandbox docker \
   --budget 25 --fem-budget 25 --seconds 240 --seed 11 --refinement 2 \
   --out runs/agent-opt-002
