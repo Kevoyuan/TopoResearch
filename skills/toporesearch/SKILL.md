@@ -9,7 +9,7 @@ Use the CLI as the source of truth for computation. The agent plans and interpre
 
 ## Discover and prepare
 
-- Check `topo capabilities` and `toporesearch prepare`.
+- Check `topores capabilities` and `toporesearch prepare`.
 - If missing, inspect the repository and install it in a Python virtual environment with `python -m pip install -e '.[visualization]'` from the repository root.
 - Select an actual supported case; never silently approximate an unsupported geometry or boundary condition.
 - Agree or state assumptions about the proposal budget, FEM budget, wall time, seed, and refinement. Use a new output directory for each experiment.
@@ -20,7 +20,7 @@ Use the CLI as the source of truth for computation. The agent plans and interpre
 For a request to optimize a supported case using an existing strategy, run the optimization directly. Do not start expensive LLM research unless the user asks to investigate or improve an algorithm.
 
 ```sh
-topo optimize --case cantilever_3d --strategy hybrid \
+topores optimize --case cantilever_3d --strategy hybrid \
   --budget 25 --fem-budget 25 --seconds 240 --refinement 2 --seed 11 \
   --out runs/agent-opt-001
 ```
@@ -28,7 +28,7 @@ topo optimize --case cantilever_3d --strategy hybrid \
 If applying a standalone locally discovered strategy:
 
 ```sh
-topo optimize --case cantilever_3d \
+topores optimize --case cantilever_3d \
   --strategy-file runs/research/accepted.py --sandbox docker \
   --budget 25 --fem-budget 25 --seconds 240 --refinement 2 --seed 11 \
   --out runs/agent-opt-002
