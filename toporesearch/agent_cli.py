@@ -1,4 +1,4 @@
-"""Additive, versioned agent CLI; the archived research CLI stays unchanged."""
+"""Unified public CLI; delegate historical commands without changing their implementation."""
 
 import argparse
 from dataclasses import asdict
@@ -10,12 +10,28 @@ import subprocess
 import sys
 import time
 
+from . import cli as legacy_cli
 from .engine import HYPOTHESES, episode, fingerprints, save, strategy_source
 from .policy import check_design_source
 from .problems import CASES
 from .sandbox import SandboxPolicy, check_docker_available
 
 SCHEMA_VERSION = "1.0"
+
+# Keep the original CLI (including its experiment fingerprints) untouched.
+# These commands retain their existing flags, output and exit semantics.
+DELEGATED_COMMANDS = {
+    "prepare": "List predefined benchmark problems.",
+    "benchmark": "Evaluate a solid design domain.",
+    "generate": "Run a legacy baseline strategy episode.",
+    "research": "Run autonomous algorithm discovery.",
+    "demo": "Run a deterministic research demo.",
+    "report": "Render figures from a research run.",
+    "validate": "Evaluate a frozen winner on held-out cases.",
+    "compare": "Compare frozen algorithms under common budgets.",
+    "replay": "Independently replay a saved geometry.",
+    **{name: description for name, (_, description) in legacy_cli.DISPATCH.items()},
+}
 
 
 def package_version():
@@ -36,11 +52,13 @@ def capabilities():
         "commands": {
             "capabilities": "Discover the agent interface and its limits.",
             "optimize": "Apply a built-in or local Python strategy to one predefined case.",
+            **DELEGATED_COMMANDS,
         },
-        "research_cli": {
-            "executable": "toporesearch",
-            "commands": ["prepare", "benchmark", "simp", "research", "compare",
-                         "validate", "replay", "report"],
+        "executable": "topores",
+        "compatibility_executable": "toporesearch",
+        "output_contract": {
+            "versioned_commands": ["capabilities", "optimize"],
+            "delegated_commands": "Retain their original flags, output formats and exit semantics.",
         },
         "optimize_options": {
             "case": sorted(CASES),
@@ -67,8 +85,8 @@ def capabilities():
 def build_parser():
     parser = argparse.ArgumentParser(prog="topores")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("capabilities")
-    opt = commands.add_parser("optimize")
+    commands.add_parser("capabilities", help="Discover supported commands and limits.")
+    opt = commands.add_parser("optimize", help="Run bounded topology optimization.")
     opt.add_argument("--case", choices=CASES, default="cantilever_3d")
     source = opt.add_mutually_exclusive_group()
     source.add_argument("--strategy", choices=HYPOTHESES)
@@ -83,6 +101,8 @@ def build_parser():
     opt.add_argument("--sandbox-image")
     opt.add_argument("--trust-strategy", action="store_true",
                      help="Explicitly trust a local Python file in process mode.")
+    for name, description in DELEGATED_COMMANDS.items():
+        commands.add_parser(name, help=description, add_help=False)
     return parser
 
 
@@ -225,8 +245,11 @@ def optimize(parser, args):
 
 
 def main(argv=None):
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] in DELEGATED_COMMANDS:
+        return legacy_cli.main(raw_args)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_args)
     result = capabilities() if args.command == "capabilities" else optimize(parser, args)
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["status"] == "complete" else 1
