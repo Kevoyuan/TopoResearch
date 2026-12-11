@@ -69,6 +69,8 @@ The lesson is not that an LLM has replaced SIMP. It is that experimental control
 
 ## Quickstart
 
+One CLI, two workflows: optimization and autonomous research.
+
 Requires Python 3.9+ (tested on 3.12). From a terminal with Python 3.12 installed:
 
 ```sh
@@ -76,28 +78,45 @@ git clone https://github.com/Kevoyuan/TopoResearch.git
 cd TopoResearch
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements.txt -e '.[visualization]'
+topores --help
+topores capabilities
 ```
 
-### A. Explore without an LLM
+### A. Optimize an existing benchmark
+
+Use a built-in optimization strategy without an LLM:
+
+```sh
+topores prepare
+topores optimize --case cantilever_3d --strategy hybrid \
+  --budget 25 --fem-budget 25 --seconds 240 --refinement 2 --seed 11 \
+  --out runs/opt-001
+```
+
+The versioned JSON result reports compliance, status, actual budgets and artifact paths. The source and evaluator fingerprints are recorded. A partial result is not a completed experiment.
+
+To apply a locally discovered algorithm, replace `--strategy hybrid` with `--strategy-file runs/research/accepted.py`. Custom Python sources require Docker isolation (build the sandbox image first) or explicit trusted-local execution with `--trust-strategy`. Process mode is not a security sandbox.
+
+### B. Run research without an LLM
 
 A short deterministic heuristic research run, followed by a held-out comparison:
 
 ```sh
-toporesearch demo --out runs/demo
-toporesearch compare --research-run runs/demo --suite heldout --mode both --budget 5 --max-proposals 25 --out runs/compare
+topores demo --out runs/demo
+topores compare --research-run runs/demo --suite heldout --mode both --budget 5 --max-proposals 25 --out runs/compare
 ```
 
 No API key or GPU is needed. This is a pipeline demonstration, not an LLM discovery experiment.
 
-### B. Run research with a real coding agent
+### C. Run research with a real coding agent
 
 Install and authenticate the Codex CLI separately. Then start a small research run:
 
 ```sh
-toporesearch research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
+topores research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
   --seconds 900 --experiment-seconds 300 --out runs/codex \
   --agent-env HOME --agent-env CODEX_HOME \
-  --agent-command toporesearch codex-editor
+  --agent-command topores codex-editor
 ```
 
 The controller evaluates the agent's code changes, preserves accepted versions and journals rejected experiments. Provider usage and charges depend on the editor; this is a small example, not a reproduction of the published studies.
@@ -105,6 +124,16 @@ The controller evaluates the agent's code changes, preserves accepted versions a
 **Security:** the default process isolation is trusted-local only, not a hard sandbox. For untrusted generated code, configure the [Docker sandbox](docs/usage.md#optional-docker-container-sandbox) and review [execution limitations](docs/limitations.md#execution-and-security).
 
 OpenAI-compatible APIs, local Ollama/vLLM and model-agnostic file exchange are also supported. See [CLI and LLM adapter recipes](docs/usage.md#running-external-llm-coding-agents).
+
+## Use from a coding agent
+
+Humans and coding agents use the same `topores` CLI for optimization, research, comparison, validation and replay. No separate agent executable or MCP server is needed.
+
+**Agent Skill:** [skills/toporesearch/SKILL.md](skills/toporesearch/SKILL.md) describes the workflow, verification steps and stop conditions for Codex, Claude Code and other coding agents. Copy the skill directory to your agent's supported skills location, or ask your agent to read the file directly.
+
+Use `topores capabilities` for machine-readable command discovery. The `capabilities` and `optimize` commands have versioned JSON contracts; research commands retain their existing formats. See the [CLI contract](docs/agent_cli.md) and [command reference](docs/usage.md#cli-command-reference).
+
+The original `toporesearch` executable is retained for compatibility with existing scripts and historical studies, including its original optimization output format. For new work, use `topores`. This interface remains limited to predefined research benchmarks, not arbitrary CAD parts or safety certification.
 
 ## What we found
 
