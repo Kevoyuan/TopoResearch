@@ -1,8 +1,9 @@
-# Agent CLI
+# Unified CLI
 
-The agent-facing entry point is additive: `topores` uses the existing
-episode engine. The original `toporesearch` research CLI and its protected
-evaluator files are unchanged.
+`topores` is the public CLI for both optimization and autonomous research.
+It implements `capabilities` and `optimize` with versioned JSON contracts,
+and delegates all other commands to the original research CLI without changing
+its protected evaluator files. Humans and coding agents use the same commands.
 
 ## Install
 
@@ -17,6 +18,22 @@ The [portable Agent Skill](../skills/toporesearch/SKILL.md) contains routing rul
 and verification steps for coding agents. It has no additional runtime dependency.
 Use the skill directory as a local Agent Skill, or instruct an agent to read the
 file. This project does not install an MCP server.
+
+## Discover and choose a workflow
+
+```sh
+topores --help
+topores capabilities
+topores prepare
+topores research --help
+topores compare --help
+```
+
+Use `optimize` or `simp` to apply existing methods, and `research` to
+discover an algorithm. See the [full command reference](usage.md#cli-command-reference)
+for research, comparison, validation, replay, reporting and editor adapters.
+Delegated commands retain their existing flags, output formats and exit semantics;
+their help and diagnostics may still show the historical executable name.
 
 ## Apply a strategy
 
@@ -73,7 +90,7 @@ and [Docker usage](usage.md#optional-docker-container-sandbox).
 | `warnings` | Research scope, process trust and proposal errors |
 | `error` | Failure/partial-result explanation or null |
 
-Exit codes: 0 complete; 1 partial or failed; 2 invalid arguments or preflight
+For the versioned optimization command, exit codes: 0 complete; 1 partial or failed; 2 invalid arguments or preflight
 failure. Invalid arguments may emit an argparse diagnostic on stderr rather
 than JSON. Unexpected filesystem or interpreter failures may terminate without
 a summary. Check the exit code and JSON status together.
@@ -92,17 +109,21 @@ candidate within the specified limits. Replay a geometry independently using
 the same case and refinement:
 
 ```sh
-toporesearch replay cantilever_3d runs/agent-opt-001/episode/best.npz --refinement 2
+topores replay cantilever_3d runs/agent-opt-001/episode/best.npz --refinement 2
 ```
 
-Use the original `toporesearch compare` and `research` commands for controlled
+Use `topores compare` and `topores research` for controlled
 algorithm comparison and discovery. Keep development and held-out evidence
 separate. Do not interpret compliance improvement as a manufacturing or
 structural safety certification.
 
 ## Compatibility
 
-This interface intentionally lives outside the protected historical research
-CLI. Existing research records, replay rules, and archived evaluator fingerprints
+The original `toporesearch` executable remains available for compatibility.
+In particular, `toporesearch optimize` retains its original output layout and
+flags; `topores optimize` requires a new `--out` directory and returns schema 1.0.
+Do not treat the two optimization output layouts as interchangeable.
+Historical checkouts and archived reproduction commands keep their original names.
+Existing research records, replay rules, and protected evaluator fingerprints
 are not rewritten. Adding the interface does not expand the physical problem
 scope or imply that earlier research results have been revalidated.
