@@ -4,7 +4,7 @@ Use an executable wrapper for a trusted local editor. The command is passed as a
 argument vector:
 
 ```sh
-toporesearch research --agent coding --budget 5 --iterations 3 --fem-budget 60 \
+topores research --agent coding --budget 5 --iterations 3 --fem-budget 60 \
   --out runs/editor --agent-command /absolute/path/to/editor-wrapper
 ```
 
@@ -33,21 +33,21 @@ made by a determined adversary cannot be accounted for by this protocol.
 
 ## Built-in adapters
 
-`toporesearch api-editor`, `toporesearch codex-editor` and
-`toporesearch exchange-editor` implement the contract above; run
-`toporesearch <adapter> --help` for their options. Only the editor receives explicitly
+`topores api-editor`, `topores codex-editor` and
+`topores exchange-editor` implement the contract above; run
+`topores <adapter> --help` for their options. Only the editor receives explicitly
 forwarded environment values (`--agent-env NAME`); the proposal worker never does.
 
 ```sh
 export LLM_API_KEY="sk-..."
-toporesearch research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
+topores research --agent coding --iterations 10 --budget 5 --fem-budget 240 \
   --refinement 2 --agent-env LLM_API_KEY \
-  --agent-command toporesearch api-editor --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+  --agent-command topores api-editor --base-url https://api.openai.com/v1 --model gpt-4.1-mini
 ```
 
 ```sh
-toporesearch research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
+topores research --agent coding --iterations 3 --budget 5 --fem-budget 60 \
   --seconds 900 --experiment-seconds 300 \
   --agent-env HOME --agent-env CODEX_HOME \
-  --agent-command toporesearch codex-editor
+  --agent-command topores codex-editor
 ```
