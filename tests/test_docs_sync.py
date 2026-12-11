@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
-from toporesearch import cli, engine
+from toporesearch import agent_cli, cli, engine
 from toporesearch.engine import invoke, run, strategy_source
 from toporesearch.problems import DEV, SEEDS
 
@@ -29,8 +29,8 @@ WORKER_ENV = {
 OS_INJECTED = {"__CF_USER_TEXT_ENCODING"}
 
 
-def subcommands():
-    for action in cli.build_parser()._actions:
+def subcommands(module=agent_cli):
+    for action in module.build_parser()._actions:
         if isinstance(action, argparse._SubParsersAction):
             return set(action.choices)
     return set()
@@ -49,8 +49,9 @@ def test_documented_links_resolve():
 
 def test_cli_reference_lists_exactly_the_parser_subcommands():
     usage = ROOT / "docs" / "usage.md"
-    documented = set(re.findall(r"^\|\s*`toporesearch ([a-z-]+)`", usage.read_text(), re.M))
+    documented = set(re.findall(r"^\|\s*`topores ([a-z-]+)`", usage.read_text(), re.M))
     assert documented == subcommands(), sorted(documented ^ subcommands())
+    assert subcommands(cli) == documented - {"capabilities"}
 
 
 def _toporesearch_fragments(text):
@@ -60,7 +61,7 @@ def _toporesearch_fragments(text):
     continuations, so flags belonging to other tools in the same document are ignored.
     """
     names = "|".join(sorted(subcommands()))
-    invocation = re.compile(r"\btoporesearch\s+(?:%s)\b" % names)
+    invocation = re.compile(r"\b(?:topores|toporesearch)\s+(?:%s)\b" % names)
     lines = text.splitlines()
     for index, line in enumerate(lines):
         found = invocation.search(line)
